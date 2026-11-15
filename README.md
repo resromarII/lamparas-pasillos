@@ -31,8 +31,8 @@ Cada persona es un documento de la colección `personas` en Firestore. El ID del
 
 | Permiso | Campos | Qué puede hacer |
 | --- | --- | --- |
-| Solo consulta | `edita: false` | Ver el estado y preparar mensajes. |
-| Registra lámparas | `edita: true` | Lo anterior, más cambiar lámparas, bodega y áreas. |
+| Solo consulta | `edita: false` | Ver el estado de las lámparas, la bodega y los insumos requeridos, y preparar el mensaje de status. No ve el historial ni el mensaje de solicitud. |
+| Registra lámparas | `edita: true` | Lo anterior, más cambiar lámparas, bodega y áreas, enviar la solicitud de insumos y ver el historial. |
 | Administra | `edita: true`, `admin: true` | Lo anterior, más agregar, cambiar y quitar personas desde la pestaña Personas. |
 
 El primer administrador se crea a mano en la consola de Firebase: en su documento de `personas` se agrega el campo `admin`, tipo boolean, valor `true`. Desde ahí, los demás se manejan en la app. Un administrador no puede quitarse a sí mismo.

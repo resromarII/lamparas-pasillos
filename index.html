@@ -222,6 +222,7 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
       </table>
     </div>
     <p id="unk" class="hint" hidden></p>
+    <div id="req" class="view">
     <h3>Mensaje de solicitud</h3>
     <pre id="msg-in" class="msg"></pre>
     <div class="acts">
@@ -229,6 +230,7 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
       <button type="button" class="btn" data-copy="msg-in">Copiar texto</button>
     </div>
     <p class="hint">WhatsApp se abre con el texto listo y tú eliges el chat o grupo.</p>
+    </div>
   </section>
 
   <section id="v-historial" class="view" hidden>
@@ -414,16 +416,18 @@ function render(){
   $('#sync').textContent=S.local?'Sin guardar':S.ro?'Solo lectura':S.err?'Sin conexión':!S.loaded?'Conectando':'Sincronizado';
   var m='';
   if(S.local)m='Esta vista no puede guardar datos compartidos. Los cambios se pierden al cerrar la página.';
-  else if(S.ro)m='Tu acceso es de solo lectura. Puedes ver el estado y preparar mensajes, pero no cambiar datos.';
+  else if(S.ro)m='Tu acceso es de solo consulta. Puedes ver el estado y preparar el mensaje de status, pero no cambiar datos.';
   else if(S.err)m='Se perdió la conexión con los datos. Vuelve a abrir la página para reconectar.';
   else if(S.slow)m=S.loaded?'Lo que ves puede estar desactualizado. La app sigue intentando conectar.':'Aún no se puede leer el estado. La app sigue intentando conectar.';
   var note=$('#note');note.hidden=!m;note.textContent=m;
   if(S.view==='personas'&&!S.admin)S.view='pasillos';
+  if(S.view==='historial'&&S.ro)S.view='pasillos';
   VIEWS.forEach(function(v){
     $('#v-'+v).hidden=S.view!==v;
     var a=$('#nav-'+v);if(S.view===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
   $('#nav-personas').hidden=!S.admin;
+  $('#nav-historial').hidden=S.ro;
   var nd=need(),nb=$('#nb');nb.hidden=!nd.tot;nb.textContent=nd.tot;
   if(S.view==='pasillos')renderPasillos();
   else if(S.view==='insumos')renderInsumos(nd);
@@ -510,7 +514,9 @@ function renderInsumos(nd){
   var tb=$('#tbl');keepFocus(tb,function(){tb.innerHTML=h});
   var u=$('#unk');u.hidden=!nd.unk;
   u.textContent=nd.unk+(nd.unk===1?' lámpara con novedad no tiene':' lámparas con novedad no tienen')+' tipo confirmado y no entran en el conteo. Confirma su potencia y driver en Pasillos.';
-  var m=insMsg(nd);$('#msg-in').textContent=m;$('#wa-in').href=waUrl(m);
+  $('#req').hidden=S.ro;
+  if(S.ro){$('#msg-in').textContent='';$('#wa-in').href='https://wa.me/'}
+  else{var m=insMsg(nd);$('#msg-in').textContent=m;$('#wa-in').href=waUrl(m)}
 }
 function desc(e){
   var t=T[e.k],okf=validPlace(e.k,e.f),oki=okf&&Number.isInteger(e.i)&&e.i>=0&&e.i<(typeof e.f==='number'?t.n:MAXA);
@@ -572,7 +578,7 @@ function renderLampSheet(){
     else h+='<p class="hint">Elige potencia y driver para confirmar el tipo. Después puedes copiarlo a todo el piso o a toda la torre.</p>';
     if(!isF)h+='<button type="button" class="btn danger full" data-act="remove">'+(sh.rm?'Confirmar: quitar esta lámpara':'Quitar esta lámpara del área')+'</button>';
   }
-  var evs=allEvents().filter(function(e){return e.k===k&&e.f===f&&e.i===i}).slice(0,3);
+  var evs=S.ro?[]:allEvents().filter(function(e){return e.k===k&&e.f===f&&e.i===i}).slice(0,3);
   if(evs.length)h+='<div><span class="lbl">Últimos cambios</span><ul class="mini">'+evs.map(function(e){return'<li>'+esc(fmt(e.ts))+': '+esc(desc(e).split(': ').slice(1).join(': '))+'</li>'}).join('')+'</ul></div>';
   keepFocus(box,function(){box.innerHTML=h});
 }
@@ -758,7 +764,7 @@ function subscribe(){
     PIECES.forEach(function(p){var n=Math.floor(+raw[p[0]]);o[p[0]]=n>0?Math.min(n,999):0});
     S.stock=o;render();
   },function(){});
-  db.collection('log').orderBy('m','desc').limit(3).onSnapshot(function(snap){
+  if(!S.ro)db.collection('log').orderBy('m','desc').limit(3).onSnapshot(function(snap){
     snap.docs.forEach(function(d){
       if(!/^\d{4}-\d\d$/.test(d.id)||pend['log/'+d.id])return;
       var raw=d.data();S.logs[d.id]=raw&&Array.isArray(raw.ev)?raw.ev.slice():[];
