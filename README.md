@@ -2,7 +2,19 @@
 
 App móvil para controlar las lámparas de los pasillos y áreas comunes de las torres Norte y Sur: estado de cada lámpara, mensajes de status e insumos para WhatsApp, bodega e historial.
 
-Se publica gratis en GitHub Pages y guarda los datos en Firebase (Firestore). Solo entran las personas que tú autorices con su cuenta de Google.
+Se publica gratis en GitHub Pages y guarda los datos en Firebase (Firestore). Solo entran las personas autorizadas, con su cuenta de Google.
+
+## Qué inventaría
+
+| Sección | Contenido |
+| --- | --- |
+| Torre Norte | 14 pisos de 6 lámparas, más PB, cuarto de basura, cuarto eléctrico y cuarto de bombas. |
+| Torre Sur | 17 pisos de 4 lámparas, más PB, cuarto de basura, cuarto eléctrico y cuarto de bombas. |
+| Comunes | Entrada principal, pasillo central (centro, ala norte y ala sur), patio central, patio trasero y salón de fiestas. |
+
+Los pisos tienen cantidad fija de lámparas. En las áreas, las lámparas se agregan y se quitan desde la app.
+
+Estados de una lámpara: Ok, Falla, Baja luminosidad e Intermitente. Cualquier estado distinto de Ok pide una pieza en Insumos: el driver de su potencia si la lámpara lleva driver, o la lámpara completa si no lleva.
 
 ## Archivos
 
@@ -10,49 +22,50 @@ Se publica gratis en GitHub Pages y guarda los datos en Firebase (Firestore). So
 | --- | --- |
 | `index.html` | La app completa (pantallas, lógica y estilos). |
 | `app-firebase.js` | Inicio de sesión con Google y conexión con Firestore. |
-| `firebase-config.js` | Datos de tu proyecto de Firebase. Es el único archivo que debes editar. |
-| `firestore.rules` | Reglas de acceso. Se pegan en la consola de Firebase; no hace falta subirlas. |
-| `datos-iniciales.json` | Opcional. Inventario para cargar la primera vez. |
+| `firebase-config.js` | Datos del proyecto de Firebase. |
+| `firestore.rules` | Reglas de acceso. Se pegan en la consola de Firebase; subirlas al repositorio es opcional. |
 
-## Parte 1. Firebase
+## Permisos
 
-1. Entra a https://console.firebase.google.com con tu cuenta de Google y crea un proyecto (por ejemplo `lamparas-pasillo`). Google Analytics no es necesario.
-2. En el proyecto, agrega una app web (ícono `</>`). No actives Firebase Hosting. Al terminar, la consola muestra un bloque `firebaseConfig`.
-3. Abre `firebase-config.js` y reemplaza los seis valores por los de ese bloque.
-4. Authentication: abre Authentication, entra a Método de acceso y habilita Google.
-5. Firestore: abre Firestore Database, crea la base de datos en modo de producción y elige la región más cercana.
-6. Reglas: en Firestore Database, pestaña Reglas, borra lo que haya, pega el contenido de `firestore.rules` y publica.
-7. Personas autorizadas: en Firestore Database, pestaña Datos, crea la colección `personas`. Por cada persona agrega un documento:
-   - ID del documento: su correo de Google en minúsculas, por ejemplo `nombre@gmail.com`.
-   - Campo `edita`, tipo booleano: `true` si puede modificar, `false` si solo consulta.
-   Agrégate primero a ti con `edita` en `true`.
+Cada persona es un documento de la colección `personas` en Firestore. El ID del documento es su correo de Google en minúsculas.
 
-## Parte 2. GitHub
+| Permiso | Campos | Qué puede hacer |
+| --- | --- | --- |
+| Solo consulta | `edita: false` | Ver el estado y preparar mensajes. |
+| Registra lámparas | `edita: true` | Lo anterior, más cambiar lámparas, bodega y áreas. |
+| Administra | `edita: true`, `admin: true` | Lo anterior, más agregar, cambiar y quitar personas desde la pestaña Personas. |
 
-1. Crea una cuenta en https://github.com si no tienes una.
-2. Crea un repositorio nuevo, público, por ejemplo `lamparas-pasillo`. En el plan gratuito, GitHub Pages solo funciona con repositorios públicos. El código queda visible; los datos no, porque están en Firebase.
-3. Sube los archivos de esta carpeta: en el repositorio, Add file, Upload files, arrastra todo y confirma con Commit changes.
-4. Activa Pages: Settings, Pages, en Source elige Deploy from a branch, rama `main`, carpeta `/ (root)`, y guarda.
-5. En uno o dos minutos la app queda en `https://TU_USUARIO.github.io/lamparas-pasillo/`.
+El primer administrador se crea a mano en la consola de Firebase: en su documento de `personas` se agrega el campo `admin`, tipo boolean, valor `true`. Desde ahí, los demás se manejan en la app. Un administrador no puede quitarse a sí mismo.
 
-## Parte 3. Conectar las dos partes
+## Instalación desde cero
 
-1. En Firebase, Authentication, Configuración, Dominios autorizados, agrega `TU_USUARIO.github.io`. Sin este paso el botón de Google muestra un error de dominio.
-2. Abre la dirección de la app en el celular, entra con Google y verifica que ves las torres.
-3. Para tenerla a mano, usa la opción del navegador Agregar a pantalla de inicio.
+### Parte 1. Firebase
 
-## Uso diario
+1. Entra a https://console.firebase.google.com y crea un proyecto. Google Analytics no es necesario.
+2. Agrega una app web (ícono `</>`), sin Firebase Hosting. Copia los seis valores del bloque `firebaseConfig` en `firebase-config.js`.
+3. Authentication: en Sign-in method, habilita Google.
+4. Firestore: crea la base de datos en modo de producción.
+5. Reglas: en Firestore, pestaña Rules, pega el contenido de `firestore.rules` y publica.
+6. En Firestore, pestaña Data, crea la colección `personas` con tu documento: ID igual a tu correo en minúsculas, campos `edita` y `admin` en `true` (boolean).
 
-- Dar acceso a alguien: agrega su correo en la colección `personas`.
-- Quitar acceso: borra su documento de `personas`.
-- Cambiar la app: sube el archivo nuevo al repositorio; Pages se actualiza solo.
+### Parte 2. GitHub
 
-## Pasar los datos desde la versión de Claude
+1. Crea un repositorio público. En el plan gratuito, GitHub Pages solo funciona con repositorios públicos. El código queda visible; los datos no, porque están en Firebase.
+2. Sube los archivos con Add file, Upload files.
+3. En Settings, Pages, elige Deploy from a branch, rama `main`, carpeta `/ (root)`.
+4. La app queda en `https://TU_USUARIO.github.io/NOMBRE_DEL_REPOSITORIO/`.
 
-Si ya registraste lámparas en la versión de Claude, el archivo `datos-iniciales.json` trae ese inventario. La primera vez que un editor abre la app con la base vacía, aparece el botón Importar inventario. Después de importar puedes borrar el archivo del repositorio.
+### Parte 3. Conectar
 
-El archivo refleja el inventario del momento en que se generó. Si seguiste registrando en la versión de Claude, pide una exportación nueva antes de importar.
+1. En Firebase, Authentication, Settings, Authorized domains, agrega `TU_USUARIO.github.io`.
+2. Abre la app en el celular y entra con Google.
+
+## Actualizar la app
+
+1. Sube los archivos cambiados al repositorio con Add file, Upload files. Los archivos con el mismo nombre se reemplazan.
+2. Si cambió `firestore.rules`, pega el contenido nuevo en Firestore, pestaña Rules, y publica.
+3. Espera uno o dos minutos y recarga la app. Si sigues viendo la versión anterior, cierra la pestaña y vuelve a abrirla.
 
 ## Límites del plan gratuito de Firebase
 
-El plan Spark incluye 1 GiB de datos, 50,000 lecturas y 20,000 escrituras por día. Este uso queda muy por debajo: cada apertura de la app lee unas 45 lecturas y cada cambio son 2 escrituras.
+El plan Spark incluye 1 GiB de datos, 50,000 lecturas y 20,000 escrituras por día. Este uso queda muy por debajo: cada apertura de la app hace unas 60 lecturas y cada cambio son 2 escrituras.

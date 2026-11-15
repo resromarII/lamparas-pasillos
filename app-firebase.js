@@ -1,7 +1,7 @@
 // Conecta la app con Firebase: inicio de sesión con Google y datos en Firestore.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
-import { getFirestore, doc, collection, query, orderBy, limit, setDoc, getDoc, getDocs, onSnapshot } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
+import { getFirestore, doc, collection, query, orderBy, limit, setDoc, getDoc, getDocs, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 
 const $ = (s) => document.querySelector(s);
 const gate = $('#gate'), msg = $('#gate-msg'), bIn = $('#gate-in'), bOut = $('#gate-out');
@@ -115,12 +115,25 @@ if (!cfg || !cfg.apiKey || !cfg.projectId || cfg.apiKey.indexOf('PEGA') === 0) {
     gate.hidden = true;
     $('#app').hidden = false;
     $('#nav').hidden = false;
-    $('#sess').textContent = 'Sesión: ' + correo + (edita ? '' : ' (solo lectura)');
+    const esAdmin = persona.data().admin === true;
+    $('#sess').textContent = 'Sesión: ' + correo + (esAdmin ? ' (administras)' : edita ? '' : ' (solo lectura)');
     if (edita) ofrecerImportacion(fs);
     window.LampApp.start({
       db: adapter(fs),
       uid: nombre,
       ro: !edita,
+      me: correo,
+      admin: esAdmin,
+      // Lista de personas autorizadas; solo la usan los administradores.
+      people: {
+        watch: (next, err) => onSnapshot(
+          collection(fs, 'personas'),
+          (s) => next(s.docs.map((d) => ({ id: d.id, edita: d.data().edita === true, admin: d.data().admin === true }))),
+          (e) => err && err(fail(e)),
+        ),
+        save: (mail, data) => setDoc(doc(fs, 'personas', mail), data),
+        remove: (mail) => deleteDoc(doc(fs, 'personas', mail)),
+      },
       user: {
         profiles: async (ids) => {
           const o = {};

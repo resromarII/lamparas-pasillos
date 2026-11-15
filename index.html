@@ -20,7 +20,7 @@ img{max-width:100%}
   --bg:#eef1f4; --surface:#ffffff; --surface-2:#f5f7f9; --fg:#16202a; --muted:#566473; --line:#d3dae2;
   --accent:#1f56c9; --on-accent:#ffffff;
   --ok:#187a4f; --ok-bg:#dff3e8; --bad:#b83232; --bad-bg:#fbe3e1; --warn:#8a590c; --warn-bg:#fbedcc; --on-sem:#ffffff;
-  --wa:#157a45; --on-wa:#ffffff; --scrim:rgba(10,16,24,.5);
+  --low:#6a4bb5; --low-bg:#ebe4fb; --wa:#157a45; --on-wa:#ffffff; --scrim:rgba(10,16,24,.5);
   --font-display:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
   --font-body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
 }
@@ -29,14 +29,14 @@ img{max-width:100%}
     --bg:#0f141a; --surface:#182029; --surface-2:#202a35; --fg:#e7ecf1; --muted:#9ba8b6; --line:#2c3846;
     --accent:#86adff; --on-accent:#0b1930;
     --ok:#62cf9a; --ok-bg:#143526; --bad:#f58c86; --bad-bg:#3f1b1b; --warn:#edbd62; --warn-bg:#3b2c0e; --on-sem:#0f141a;
-    --wa:#3fbf7c; --on-wa:#06210f; --scrim:rgba(0,0,0,.6); color-scheme:dark;
+    --low:#b9a4f2; --low-bg:#2b2248; --wa:#3fbf7c; --on-wa:#06210f; --scrim:rgba(0,0,0,.6); color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0f141a; --surface:#182029; --surface-2:#202a35; --fg:#e7ecf1; --muted:#9ba8b6; --line:#2c3846;
   --accent:#86adff; --on-accent:#0b1930;
   --ok:#62cf9a; --ok-bg:#143526; --bad:#f58c86; --bad-bg:#3f1b1b; --warn:#edbd62; --warn-bg:#3b2c0e; --on-sem:#0f141a;
-  --wa:#3fbf7c; --on-wa:#06210f; --scrim:rgba(0,0,0,.6); color-scheme:dark;
+  --low:#b9a4f2; --low-bg:#2b2248; --wa:#3fbf7c; --on-wa:#06210f; --scrim:rgba(0,0,0,.6); color-scheme:dark;
 }
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.45;
@@ -58,20 +58,23 @@ button,select,a{font:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .seg{display:flex;gap:6px}
+.seg.wrap{flex-wrap:wrap}
+.seg.wrap button{flex:1 1 40%}
 .seg button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;font-weight:500;cursor:pointer;padding:6px 8px}
 .seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .seg button.s0[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:var(--on-sem)}
 .seg button.s1[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:var(--on-sem)}
 .seg button.s2[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:var(--on-sem)}
+.seg button.s3[aria-pressed="true"]{background:var(--low);border-color:var(--low);color:var(--on-sem)}
 .cnt{display:block;font-size:12px;font-weight:400;color:var(--muted)}
 .seg button[aria-pressed="true"] .cnt{color:inherit}
 
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 .stats div{padding:10px 8px;min-width:0}
 .stats div+div{border-left:1px solid var(--line)}
 .stats dt{font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
 .stats dd{margin:0;font-family:var(--font-display);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
-.stats .ok{color:var(--ok)} .stats .bad{color:var(--bad)} .stats .warn{color:var(--warn)}
+.stats .ok{color:var(--ok)} .stats .bad{color:var(--bad)} .stats .warn{color:var(--warn)} .stats .low{color:var(--low)}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-weight:500;text-decoration:none;cursor:pointer;text-align:center}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -86,6 +89,7 @@ button,select,a{font:inherit}
 .sw.st0{background:var(--ok-bg);border-color:var(--ok)}
 .sw.st1{background:var(--bad-bg);border-color:var(--bad)}
 .sw.st2{background:var(--warn-bg);border-color:var(--warn)}
+.sw.st3{background:var(--low-bg);border-color:var(--low)}
 .sw.dy{border-width:3px} .sw.du{border-style:dashed}
 
 .grid{--lamp:clamp(34px,10.5vw,44px);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
@@ -100,11 +104,13 @@ button,select,a{font:inherit}
 .lamp.st0{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
 .lamp.st1{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
 .lamp.st2{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.lamp.st3{background:var(--low-bg);color:var(--low);border-color:var(--low)}
 .lamp.dy{border-width:3px}
 .lamp.du{border-style:dashed}
-.lamp.st1::after,.lamp.st2::after{position:absolute;top:-4px;right:-4px;width:15px;height:15px;border-radius:50%;font-size:10px;line-height:15px;text-align:center;color:var(--on-sem)}
+.lamp.st1::after,.lamp.st2::after,.lamp.st3::after{position:absolute;top:-4px;right:-4px;width:15px;height:15px;border-radius:50%;font-size:10px;line-height:15px;text-align:center;color:var(--on-sem)}
 .lamp.st1::after{content:"!";background:var(--bad)}
 .lamp.st2::after{content:"~";background:var(--warn)}
+.lamp.st3::after{content:"↓";background:var(--low)}
 .empty{color:var(--muted);padding:14px 4px}
 .areas{display:flex;flex-direction:column;gap:10px}
 .area{--lamp:clamp(34px,10.5vw,44px);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
@@ -149,6 +155,15 @@ td.ped{font-weight:600} td.ped.z{color:var(--muted);font-weight:400}
 fieldset{border:0;padding:0;margin:0;min-width:0}
 legend,.lbl{font-size:12.5px;color:var(--muted);padding:0;margin-bottom:6px;display:block}
 .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pform{display:grid;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+input[type="email"]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:0 10px;width:100%;font:inherit}
+.err{color:var(--bad);font-size:13px}
+.plist{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.plist li{padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.plist li+li{border-top:1px solid var(--line)}
+.plist .mail{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.plist select{width:auto;flex:1 1 150px}
+.note.col{display:flex;flex-direction:column;gap:8px}
 select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:0 10px;width:100%}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:13.5px;z-index:30;width:max-content;max-width:calc(100% - 32px);text-align:center}
 </style>
@@ -177,13 +192,16 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
     <div class="seg" role="group" aria-label="Torre">
       <button type="button" id="tw-N" data-tower="N" aria-pressed="true">Norte<span class="cnt">14 pisos</span></button>
       <button type="button" id="tw-S" data-tower="S" aria-pressed="false">Sur<span class="cnt">17 pisos</span></button>
+      <button type="button" id="tw-C" data-tower="C" aria-pressed="false">Comunes<span class="cnt">7 áreas</span></button>
     </div>
     <dl class="stats" id="stats"></dl>
     <button type="button" class="btn primary" id="open-status" data-act="status">Preparar mensaje de status</button>
     <p id="pend-note" class="hint" hidden></p>
+    <div id="mig" class="note col" hidden><span id="mig-msg"></span><button type="button" class="btn" data-act="migrate">Pasar a áreas compartidas</button></div>
     <ul class="legend" aria-label="Leyenda">
       <li><span class="sw st0"></span>Ok</li>
       <li><span class="sw st1"></span>Falla</li>
+      <li><span class="sw st3"></span>Baja luminosidad</li>
       <li><span class="sw st2"></span>Intermitente</li>
       <li><span class="sw dy"></span>Borde grueso: con driver</li>
       <li><span class="sw du"></span>Punteado: tipo por confirmar</li>
@@ -196,7 +214,7 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
 
   <section id="v-insumos" class="view" hidden>
     <h2>Insumos</h2>
-    <p class="lead">Cada lámpara en falla o intermitente pide una pieza: el driver de su potencia si lleva driver, o la lámpara completa si no lleva. A pedir es lo requerido menos lo que hay en bodega.</p>
+    <p class="lead">Cada lámpara en falla, baja luminosidad o intermitente pide una pieza: el driver de su potencia si lleva driver, o la lámpara completa si no lleva. A pedir es lo requerido menos lo que hay en bodega.</p>
     <div class="tblwrap">
       <table>
         <thead><tr><th scope="col">Pieza</th><th scope="col">Requerido</th><th scope="col">En bodega</th><th scope="col">A pedir</th></tr></thead>
@@ -218,6 +236,18 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
     <p class="lead">Los últimos 150 cambios de estado, tipo y bodega.</p>
     <ul id="hist" class="hist"></ul>
   </section>
+
+  <section id="v-personas" class="view" hidden>
+    <h2>Personas</h2>
+    <p class="lead">Quién puede entrar a la app. Cada persona entra con la cuenta de Google de ese correo.</p>
+    <form id="p-form" class="pform" novalidate>
+      <div><label class="lbl" for="p-mail">Correo de Google</label><input id="p-mail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="nombre@gmail.com"></div>
+      <div><label class="lbl" for="p-rol">Permiso</label><select id="p-rol"><option value="editor">Registra lámparas</option><option value="lector">Solo consulta</option><option value="admin">Administra personas y registra</option></select></div>
+      <p id="p-err" class="err" hidden></p>
+      <button type="submit" class="btn primary">Agregar persona</button>
+    </form>
+    <ul id="p-list" class="plist"></ul>
+  </section>
   <div class="sess"><p class="hint" id="sess"></p><button type="button" class="x" id="sess-out">Salir</button></div>
 </div>
 
@@ -225,6 +255,7 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
   <a href="#pasillos" id="nav-pasillos">Pasillos</a>
   <a href="#insumos" id="nav-insumos">Insumos<span id="nb" class="badge" hidden></span></a>
   <a href="#historial" id="nav-historial">Historial</a>
+  <a href="#personas" id="nav-personas" hidden>Personas</a>
 </nav>
 
 <div class="ov" id="ov" hidden>
@@ -238,7 +269,8 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
 var $=function(s){return document.querySelector(s)};
 var T={
   N:{name:'Norte',floors:14,z:[['Oeste','ala oeste',2],['Asc.','ascensores',1],['Esc.','escaleras',1],['Este','ala este',2]]},
-  S:{name:'Sur',floors:17,z:[['Ascensores','ascensores',2],['Escaleras','escaleras',2]]}
+  S:{name:'Sur',floors:17,z:[['Ascensores','ascensores',2],['Escaleras','escaleras',2]]},
+  C:{name:'Comunes',floors:0,z:[]}
 };
 Object.keys(T).forEach(function(k){var t=T[k];t.zoneOf=[];t.z.forEach(function(z){for(var i=0;i<z[2];i++)t.zoneOf.push(z[1])});t.n=t.zoneOf.length});
 var W=[18,24,36];
@@ -246,24 +278,30 @@ var PIECES=[];
 W.forEach(function(w){PIECES.push(['D'+w,'Driver '+w+' W'])});
 W.forEach(function(w){PIECES.push(['L'+w,'Lámpara '+w+' W sin driver'])});
 var PNAME={};PIECES.forEach(function(p){PNAME[p[0]]=p[1]});
-var ST=['Ok','Falla','Intermitente'],STL=['ok','falla','intermitente'];
-var VIEWS=['pasillos','insumos','historial'];
-var AREAS=[['ent','Entrada principal'],['pas','Pasillo central'],['pb','PB']];
-var ANAME={};AREAS.forEach(function(a){ANAME[a[0]]=a[1]});
+var ST=['Ok','Falla','Intermitente','Baja luminosidad'],STL=['ok','falla','intermitente','baja luminosidad'],STORD=[0,1,3,2];
+var VIEWS=['pasillos','insumos','historial','personas'];
+var GROUPS=['N','S','C'];
+var TAREAS=[['pb','PB'],['bas','Cuarto de basura'],['ele','Cuarto eléctrico'],['bom','Cuarto de bombas']];
+var AREAS={N:TAREAS,S:TAREAS,C:[['ent','Entrada principal'],['pasc','Pasillo central (centro)'],['pasn','Pasillo central (ala norte)'],['pass','Pasillo central (ala sur)'],['patc','Patio central'],['patt','Patio trasero'],['sal','Salón de fiestas']]};
+var ANAME={pas:'Pasillo central'};GROUPS.forEach(function(g){AREAS[g].forEach(function(a){ANAME[a[0]]=a[1]})});
+var MIG=[['ent','ent','Entrada principal'],['pas','pasc','Pasillo central (centro)']];
+var ROLES=[['admin','Administra personas y registra'],['editor','Registra lámparas'],['lector','Solo consulta']];
 var MAXA=60;
-var S={tower:'N',view:'pasillos',floors:{},stock:{},logs:{},loaded:false,slow:false,err:false,ro:false,local:false,uid:null,sheet:null};
-var db=null,user=null,pend={},busy={},stkFrom={},stkT={},lastLamp=null,histRun=0,toastT=null;
+var S={tower:'N',view:'pasillos',floors:{},legacy:{},stock:{},logs:{},loaded:false,slow:false,err:false,ro:false,local:false,uid:null,sheet:null,admin:false,people:[],pRm:null};
+var db=null,user=null,people=null,me='',pend={},busy={},stkFrom={},stkT={},lastLamp=null,histRun=0,toastT=null;
 
-try{var tw=localStorage.getItem('torre');if(tw==='N'||tw==='S')S.tower=tw}catch(e){}
+try{var tw=localStorage.getItem('torre');if(tw==='N'||tw==='S'||tw==='C')S.tower=tw}catch(e){}
+function gName(k){return k==='C'?'Áreas compartidas':'Torre '+T[k].name}
+function isArea(k,f){return!!AREAS[k]&&AREAS[k].some(function(a){return a[0]===f})}
 
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fid(k,f){return typeof f==='number'?k+(f<10?'0':'')+f:k+'-'+f}
 function blank(k){var a=[];for(var i=0;i<T[k].n;i++)a.push({w:0,d:null,st:0});return a}
-function norm(k,raw){var arr=raw&&Array.isArray(raw.l)?raw.l:[];return blank(k).map(function(b,i){var x=arr[i]||{};return{w:W.indexOf(x.w)>=0?x.w:0,d:x.d===true?true:x.d===false?false:null,st:x.st===1||x.st===2?x.st:0}})}
-function clean(x){x=x||{};return{w:W.indexOf(x.w)>=0?x.w:0,d:x.d===true?true:x.d===false?false:null,st:x.st===1||x.st===2?x.st:0}}
+function norm(k,raw){var arr=raw&&Array.isArray(raw.l)?raw.l:[];return blank(k).map(function(b,i){var x=arr[i]||{};return{w:W.indexOf(x.w)>=0?x.w:0,d:x.d===true?true:x.d===false?false:null,st:x.st===1||x.st===2||x.st===3?x.st:0}})}
+function clean(x){x=x||{};return{w:W.indexOf(x.w)>=0?x.w:0,d:x.d===true?true:x.d===false?false:null,st:x.st===1||x.st===2||x.st===3?x.st:0}}
 function normArea(raw){var arr=raw&&Array.isArray(raw.l)?raw.l:[];return arr.slice(0,MAXA).map(clean)}
 function lamps(k,f){return S.floors[fid(k,f)]||(typeof f==='number'?blank(k):[])}
-function places(k){var a=[];for(var f=1;f<=T[k].floors;f++)a.push(f);AREAS.forEach(function(x){a.push(x[0])});return a}
+function places(k){var a=[];for(var f=1;f<=T[k].floors;f++)a.push(f);AREAS[k].forEach(function(x){a.push(x[0])});return a}
 function validPlace(k,f){var t=T[k];return!!t&&(typeof f==='number'?Number.isInteger(f)&&f>=1&&f<=t.floors:typeof f==='string'&&!!ANAME[f])}
 function placeName(f){return typeof f==='number'?'piso '+f:(f==='pb'?'PB':ANAME[f].toLowerCase())}
 function placeCap(f){return typeof f==='number'?'Piso '+f:ANAME[f]}
@@ -311,7 +349,7 @@ function addLog(ev){
 
 /* ---- calculos ---- */
 function stats(k,f){
-  var t=T[k],o={n:0,st:[0,0,0],w:{0:0,18:0,24:0,36:0},dy:0,dn:0,du:0,unc:0,issues:[]};
+  var t=T[k],o={n:0,st:[0,0,0,0],w:{0:0,18:0,24:0,36:0},dy:0,dn:0,du:0,unc:0,issues:[]};
   (f?[f]:places(k)).forEach(function(p){lamps(k,p).forEach(function(l,i){
     o.n++;o.st[l.st]++;o.w[l.w]++;
     if(l.d===null)o.du++;else if(l.d)o.dy++;else o.dn++;
@@ -322,26 +360,26 @@ function stats(k,f){
 }
 function need(){
   var req={},unk=0;PIECES.forEach(function(p){req[p[0]]=0});
-  ['N','S'].forEach(function(k){places(k).forEach(function(f){lamps(k,f).forEach(function(l){if(!l.st)return;var p=piece(l);if(p)req[p]++;else unk++})})});
+  GROUPS.forEach(function(k){places(k).forEach(function(f){lamps(k,f).forEach(function(l){if(!l.st)return;var p=piece(l);if(p)req[p]++;else unk++})})});
   var tot=0;PIECES.forEach(function(p){tot+=Math.max(0,req[p[0]]-(S.stock[p[0]]||0))});
   return{req:req,unk:unk,tot:tot};
 }
 function statusMsg(scope,floor){
-  var ks=scope==='A'?['N','S']:[scope];
+  var ks=scope==='A'?GROUPS:[scope];
   var t='*Status lámparas de pasillo*\n'+now()+'\n';
   ks.forEach(function(k){
     var f=ks.length===1&&floor?floor:0,s=stats(k,f);
-    t+='\n*Torre '+T[k].name+(f?', '+placeName(f):'')+'* ('+s.n+(s.n===1?' lámpara':' lámparas')+')\n';
+    t+='\n*'+gName(k)+(f?', '+placeName(f):'')+'* ('+s.n+(s.n===1?' lámpara':' lámparas')+')\n';
     if(!s.n){t+='Sin lámparas registradas.\n';return}
-    t+='Ok '+s.st[0]+' | Falla '+s.st[1]+' | Intermitente '+s.st[2]+'\n';
+    t+='Ok '+s.st[0]+' | Falla '+s.st[1]+' | Baja luminosidad '+s.st[3]+' | Intermitente '+s.st[2]+'\n';
     var w=W.filter(function(x){return s.w[x]}).map(function(x){return x+' W: '+s.w[x]});
     if(s.w[0])w.push('potencia por confirmar: '+s.w[0]);
     t+='Distribución: '+w.join(', ')+'\n';
     var d=[];if(s.dy)d.push('con driver: '+s.dy);if(s.dn)d.push('sin driver: '+s.dn);if(s.du)d.push('por confirmar: '+s.du);
     t+='Drivers: '+d.join(', ')+'\n';
     if(!f){
-      var ar=AREAS.map(function(a){return{n:a[1],c:lamps(k,a[0]).length}}).filter(function(a){return a.c});
-      if(ar.length)t+='Áreas comunes: '+ar.map(function(a){return a.n+' '+a.c}).join(', ')+'\n';
+      var ar=AREAS[k].map(function(a){return{n:a[1],c:lamps(k,a[0]).length}}).filter(function(a){return a.c});
+      if(ar.length)t+='Por área: '+ar.map(function(a){return a.n+' '+a.c}).join(', ')+'\n';
     }
     if(s.issues.length){
       t+='Novedades:\n';
@@ -380,24 +418,29 @@ function render(){
   else if(S.err)m='Se perdió la conexión con los datos. Vuelve a abrir la página para reconectar.';
   else if(S.slow)m=S.loaded?'Lo que ves puede estar desactualizado. La app sigue intentando conectar.':'Aún no se puede leer el estado. La app sigue intentando conectar.';
   var note=$('#note');note.hidden=!m;note.textContent=m;
+  if(S.view==='personas'&&!S.admin)S.view='pasillos';
   VIEWS.forEach(function(v){
     $('#v-'+v).hidden=S.view!==v;
     var a=$('#nav-'+v);if(S.view===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
+  $('#nav-personas').hidden=!S.admin;
   var nd=need(),nb=$('#nb');nb.hidden=!nd.tot;nb.textContent=nd.tot;
   if(S.view==='pasillos')renderPasillos();
   else if(S.view==='insumos')renderInsumos(nd);
-  else renderHist();
+  else if(S.view==='historial')renderHist();
+  else renderPeople();
   if(S.sheet){if(S.sheet.type==='lamp')renderLampSheet();else updateStatusMsg()}
 }
 function renderPasillos(){
-  ['N','S'].forEach(function(k){$('#tw-'+k).setAttribute('aria-pressed',String(S.tower===k))});
+  GROUPS.forEach(function(k){$('#tw-'+k).setAttribute('aria-pressed',String(S.tower===k))});
   var t=T[S.tower],s=stats(S.tower,0);
-  $('#stats').innerHTML='<div><dt>Ok</dt><dd class="ok">'+s.st[0]+'</dd></div><div><dt>Falla</dt><dd class="bad">'+s.st[1]+'</dd></div><div><dt>Intermitente</dt><dd class="warn">'+s.st[2]+'</dd></div><div><dt>Tipo por confirmar</dt><dd>'+s.unc+'</dd></div>';
+  $('#stats').innerHTML='<div><dt>Ok</dt><dd class="ok">'+s.st[0]+'</dd></div><div><dt>Falla</dt><dd class="bad">'+s.st[1]+'</dd></div><div><dt>Baja luz</dt><dd class="low">'+s.st[3]+'</dd></div><div><dt>Interm.</dt><dd class="warn">'+s.st[2]+'</dd></div><div><dt>Sin tipo</dt><dd>'+s.unc+'</dd></div>';
+  renderMig();
   var pn=$('#pend-note'),unc=s.unc;
   pn.hidden=!S.loaded||!unc;
-  pn.textContent='Primer recorrido: toca cada lámpara para registrar su potencia y si lleva driver. Faltan '+unc+' de '+s.n+' en esta torre.';
+  pn.textContent='Primer recorrido: toca cada lámpara para registrar su potencia y si lleva driver. Faltan '+unc+' de '+s.n+' en esta sección.';
   var g=$('#grid');
+  g.hidden=S.loaded&&!t.floors;
   if(!S.loaded){g.innerHTML='<p class="empty">Cargando el estado de las lámparas…</p>';$('#areas').innerHTML='';return}
   var h='<div class="zrow"><span class="fl">Piso</span><div class="zones">'+t.z.map(function(z){return'<span class="zl" style="width:calc(var(--lamp)*'+z[2]+' + '+(z[2]-1)*6+'px)">'+z[0]+'</span>'}).join('')+'</div></div>';
   for(var f=t.floors;f>=1;f--){
@@ -418,8 +461,8 @@ function renderPasillos(){
 }
 function renderAreas(){
   var k=S.tower,box=$('#areas'),h='';
-  $('#areas-t').textContent='Áreas comunes, Torre '+T[k].name;
-  AREAS.forEach(function(a){
+  $('#areas-t').textContent=k==='C'?'Áreas compartidas por las dos torres':'Áreas de la Torre '+T[k].name;
+  AREAS[k].forEach(function(a){
     var ls=lamps(k,a[0]);
     h+='<div class="area"><div class="area-h"><strong>'+a[1]+'</strong><span>'+ls.length+(ls.length===1?' lámpara':' lámparas')+'</span></div><div class="area-l">';
     ls.forEach(function(l,i){h+='<button type="button" class="lamp st'+l.st+' '+(l.d===null?'du':l.d?'dy':'dn')+'" data-f="'+a[0]+'" data-i="'+i+'" aria-label="'+a[1]+', lámpara '+(i+1)+', '+typeText(l)+', '+STL[l.st]+'">'+(l.w||'?')+'</button>'});
@@ -428,6 +471,32 @@ function renderAreas(){
     h+='</div></div>';
   });
   keepFocus(box,function(){box.innerHTML=h});
+}
+function legacyPick(a){var n=S.legacy['N-'+a]||[],s=S.legacy['S-'+a]||[];return s.length>=n.length?{k:'S',l:s}:{k:'N',l:n}}
+function renderMig(){
+  var box=$('#mig'),parts=[];
+  if(!S.ro&&S.loaded)MIG.forEach(function(m){var p=legacyPick(m[0]);if(p.l.length&&!lamps('C',m[1]).length)parts.push(m[2]+' ('+p.l.length+', de Torre '+T[p.k].name+')')});
+  box.hidden=!parts.length;
+  if(parts.length)$('#mig-msg').textContent='Hay lámparas registradas con la estructura anterior: '+parts.join(' y ')+'. Pásalas a las áreas compartidas para no cargarlas de nuevo. Si las dos torres tenían lista, se toma la más larga.';
+}
+function roleOf(p){return p.admin?'admin':p.edita?'editor':'lector'}
+function renderPeople(){
+  var box=$('#p-list'),h='';
+  if(!S.people.length){box.innerHTML='<li><span class="mail hint">Cargando la lista de personas…</span></li>';return}
+  S.people.forEach(function(p){
+    var r=roleOf(p);
+    h+='<li><span class="mail">'+esc(p.id)+'</span>';
+    if(p.id===me)h+='<span class="hint">Tú, administras</span>';
+    else{
+      h+='<select data-pmail="'+esc(p.id)+'" aria-label="Permiso de '+esc(p.id)+'">'+ROLES.map(function(x){return'<option value="'+x[0]+'"'+(x[0]===r?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select>';
+      h+='<button type="button" class="x" data-act="pdel" data-k="'+esc(p.id)+'">'+(S.pRm===p.id?'Confirmar':'Quitar')+'</button>';
+    }
+    h+='</li>';
+  });
+  keepFocus(box,function(){box.innerHTML=h});
+}
+function savePerson(mail,r){
+  return people.save(mail,{edita:r!=='lector',admin:r==='admin'}).then(function(){return true},function(){toast('No se pudo guardar el cambio. Revisa tu permiso y la conexión.');return false});
 }
 function renderInsumos(nd){
   var h='';
@@ -445,15 +514,16 @@ function renderInsumos(nd){
 }
 function desc(e){
   var t=T[e.k],okf=validPlace(e.k,e.f),oki=okf&&Number.isInteger(e.i)&&e.i>=0&&e.i<(typeof e.f==='number'?t.n:MAXA);
-  var loc=oki?'Torre '+t.name+', '+placeName(e.f)+', '+lampName(e.k,e.f,e.i):'';
+  var loc=oki? gName(e.k)+', '+placeName(e.f)+', '+lampName(e.k,e.f,e.i):'';
   var ty=(W.indexOf(e.w)>=0?e.w+' W ':'')+(e.d?'con driver':'sin driver');
   if(e.a==='st'&&oki&&ST[e.from]&&ST[e.to])return loc+': '+ST[e.from]+' → '+ST[e.to];
   if(e.a==='rep'&&oki)return loc+': reemplazada'+(PNAME[e.p]?(e.disc?', se descontó 1 '+PNAME[e.p]+' de bodega':', sin descuento de bodega'):'');
   if(e.a==='tipo'&&oki)return loc+': tipo '+ty;
-  if(e.a==='tipoPiso'&&okf)return'Torre '+t.name+', '+placeName(e.f)+': '+(typeof e.f==='number'?'todo el piso':'toda el área')+' como '+ty;
-  if(e.a==='alta'&&okf)return'Torre '+t.name+', '+placeName(e.f)+': lámpara agregada';
+  if(e.a==='tipoPiso'&&okf)return gName(e.k)+', '+placeName(e.f)+': '+(typeof e.f==='number'?'todo el piso':'toda el área')+' como '+ty;
+  if(e.a==='alta'&&okf)return gName(e.k)+', '+placeName(e.f)+': lámpara agregada';
   if(e.a==='baja'&&oki)return loc+': lámpara quitada';
-  if(e.a==='tipoTorre'&&t)return'Torre '+t.name+': toda la torre como '+ty;
+  if(e.a==='tipoTorre'&&t)return gName(e.k)+': '+(e.k==='C'?'todas las áreas':'toda la torre')+' como '+ty;
+  if(e.a==='migra')return'Áreas compartidas: lámparas pasadas desde la estructura anterior';
   if(e.a==='stock'&&PNAME[e.p])return'Bodega, '+PNAME[e.p]+': '+(+e.from||0)+' → '+(+e.to||0);
   return'Cambio registrado';
 }
@@ -487,18 +557,18 @@ function renderLampSheet(){
   var sh=S.sheet,k=sh.k,f=sh.f,i=sh.i,t=T[k],isF=typeof f==='number',l=lamps(k,f)[i],box=$('#sheet');
   if(!l)return closeSheet();
   var p=piece(l);
-  var h='<div class="sh-head"><div><h2 id="sh-t">Torre '+t.name+', '+placeName(f)+'</h2><p class="sub">Lámpara '+(i+1)+(isF?', '+t.zoneOf[i]:'')+'</p></div><button type="button" class="x" data-act="close">Cerrar</button></div>';
+  var h='<div class="sh-head"><div><h2 id="sh-t">'+gName(k)+', '+placeName(f)+'</h2><p class="sub">Lámpara '+(i+1)+(isF?', '+t.zoneOf[i]:'')+'</p></div><button type="button" class="x" data-act="close">Cerrar</button></div>';
   if(S.ro){
     h+='<p>Estado: '+ST[l.st]+'. Tipo: '+typeText(l)+'.</p><p class="hint">Tu acceso es de solo lectura.</p>';
   }else{
-    h+='<fieldset><legend>Estado</legend><div class="seg">'+ST.map(function(s,v){return'<button type="button" class="s'+v+'" data-act="st" data-v="'+v+'" aria-pressed="'+(l.st===v)+'">'+s+'</button>'}).join('')+'</div></fieldset>';
+    h+='<fieldset><legend>Estado</legend><div class="seg wrap">'+STORD.map(function(v){return'<button type="button" class="s'+v+'" data-act="st" data-v="'+v+'" aria-pressed="'+(l.st===v)+'">'+ST[v]+'</button>'}).join('')+'</div></fieldset>';
     if(l.st&&p){
       var have=S.stock[p]||0;
       h+='<button type="button" class="btn full" data-act="rep">'+(have?'Reemplazada: descontar 1 '+PNAME[p]+' de bodega':'Reemplazada: marcar Ok (bodega sin '+PNAME[p]+')')+'</button>';
     }
     h+='<fieldset><legend>Potencia</legend><div class="seg">'+W.map(function(w){return'<button type="button" data-act="w" data-v="'+w+'" aria-pressed="'+(l.w===w)+'">'+w+' W</button>'}).join('')+'</div></fieldset>';
     h+='<fieldset><legend>Driver</legend><div class="seg"><button type="button" data-act="d" data-v="1" aria-pressed="'+(l.d===true)+'">Con driver</button><button type="button" data-act="d" data-v="0" aria-pressed="'+(l.d===false)+'">Sin driver</button></div></fieldset>';
-    if(p)h+='<div class="acts"><button type="button" class="btn" data-act="applyFloor">'+(isF?'Mismo tipo en todo el piso':'Mismo tipo en toda el área')+'</button><button type="button" class="btn" data-act="applyTower">'+(sh.confirm?'Confirmar: cambia '+stats(k,0).n+' lámparas':'Mismo tipo en toda la torre')+'</button></div>';
+    if(p)h+='<div class="acts"><button type="button" class="btn" data-act="applyFloor">'+(isF?'Mismo tipo en todo el piso':'Mismo tipo en toda el área')+'</button><button type="button" class="btn" data-act="applyTower">'+(sh.confirm?'Confirmar: cambia '+stats(k,0).n+' lámparas':(k==='C'?'Mismo tipo en todas las compartidas':'Mismo tipo en toda la torre'))+'</button></div>';
     else h+='<p class="hint">Elige potencia y driver para confirmar el tipo. Después puedes copiarlo a todo el piso o a toda la torre.</p>';
     if(!isF)h+='<button type="button" class="btn danger full" data-act="remove">'+(sh.rm?'Confirmar: quitar esta lámpara':'Quitar esta lámpara del área')+'</button>';
   }
@@ -509,10 +579,10 @@ function renderLampSheet(){
 function buildStatusSheet(){
   var sh=S.sheet,box=$('#sheet');
   var h='<div class="sh-head"><h2 id="sh-t">Mensaje de status</h2><button type="button" class="x" data-act="close">Cerrar</button></div>';
-  h+='<div class="fields"><div><label class="lbl" for="sc-t">Torre</label><select id="sc-t"><option value="A"'+(sh.scope==='A'?' selected':'')+'>Ambas torres</option><option value="N"'+(sh.scope==='N'?' selected':'')+'>Torre Norte</option><option value="S"'+(sh.scope==='S'?' selected':'')+'>Torre Sur</option></select></div>';
+  h+='<div class="fields"><div><label class="lbl" for="sc-t">Sección</label><select id="sc-t"><option value="A"'+(sh.scope==='A'?' selected':'')+'>Todo</option><option value="N"'+(sh.scope==='N'?' selected':'')+'>Torre Norte</option><option value="S"'+(sh.scope==='S'?' selected':'')+'>Torre Sur</option><option value="C"'+(sh.scope==='C'?' selected':'')+'>Áreas compartidas</option></select></div>';
   if(sh.scope!=='A'){
-    h+='<div><label class="lbl" for="sc-f">Piso o área</label><select id="sc-f"><option value="0">Toda la torre</option>';
-    AREAS.forEach(function(a){h+='<option value="'+a[0]+'"'+(sh.floor===a[0]?' selected':'')+'>'+a[1]+'</option>'});
+    h+='<div><label class="lbl" for="sc-f">Piso o área</label><select id="sc-f"><option value="0">'+(sh.scope==='C'?'Todas las áreas':'Toda la torre')+'</option>';
+    AREAS[sh.scope].forEach(function(a){h+='<option value="'+a[0]+'"'+(sh.floor===a[0]?' selected':'')+'>'+a[1]+'</option>'});
     for(var f=T[sh.scope].floors;f>=1;f--)h+='<option value="'+f+'"'+(sh.floor===f?' selected':'')+'>Piso '+f+'</option>';
     h+='</select></div>';
   }
@@ -541,8 +611,26 @@ function act(a,d){
   if(a==='close')return closeSheet();
   if(a==='status'){S.sheet={type:'status',scope:S.tower,floor:0};buildStatusSheet();return openSheet()}
   if(a==='stk')return stockStep(d.k,+d.d);
+  if(a==='migrate'){
+    if(S.ro||!S.loaded)return;
+    var moved=0;
+    MIG.forEach(function(m){
+      var p=legacyPick(m[0]);
+      if(!p.l.length||lamps('C',m[1]).length)return;
+      setFloor('C',m[1],p.l.map(function(x){return{w:x.w,d:x.d,st:x.st}}));moved+=p.l.length;
+      ['N','S'].forEach(function(g){var id=g+'-'+m[0];if(S.legacy[id]&&S.legacy[id].length){S.legacy[id]=[];write('floors/'+id,{l:[]})}});
+    });
+    if(moved){addLog({a:'migra'});toast(moved+' lámparas pasadas a las áreas compartidas.');S.tower='C'}
+    return render();
+  }
+  if(a==='pdel'){
+    if(!S.admin||!people||!d.k||d.k===me)return;
+    if(S.pRm!==d.k)S.pRm=d.k;
+    else{S.pRm=null;people.remove(d.k).catch(function(){toast('No se pudo quitar a la persona.')})}
+    return render();
+  }
   if(a==='addLamp'){
-    if(S.ro||!S.loaded||!ANAME[d.k])return;
+    if(S.ro||!S.loaded||!isArea(S.tower,d.k))return;
     var cur=lamps(S.tower,d.k).map(function(x){return{w:x.w,d:x.d,st:x.st}});
     if(cur.length>=MAXA)return;
     var prev=cur[cur.length-1];
@@ -583,7 +671,7 @@ function act(a,d){
       sh.confirm=false;
       places(k).forEach(function(q){var ls=lamps(k,q);if(typeof q==='number'||ls.length)setFloor(k,q,ls.map(function(x){return{w:l.w,d:l.d,st:x.st}}))});
       addLog({a:'tipoTorre',k:k,w:l.w,d:l.d});
-      toast('Tipo aplicado a las '+stats(k,0).n+' lámparas de la Torre '+t.name+'.');
+      toast('Tipo aplicado a '+stats(k,0).n+' lámparas en '+gName(k)+'.');
     }
   }else if(a==='remove'){
     if(typeof f==='number')return;
@@ -619,10 +707,28 @@ document.addEventListener('click',function(e){
   else act(el.dataset.act,el.dataset);
 });
 document.addEventListener('change',function(e){
+  var pm=e.target.dataset&&e.target.dataset.pmail;
+  if(pm){
+    var rv=e.target.value;
+    if(S.admin&&people&&pm!==me&&ROLES.some(function(x){return x[0]===rv}))savePerson(pm,rv);
+    return;
+  }
   var sh=S.sheet;if(!sh||sh.type!=='status')return;
-  if(e.target.id==='sc-t'){var v=e.target.value;sh.scope=v==='N'||v==='S'?v:'A';sh.floor=0;buildStatusSheet()}
-  else if(e.target.id==='sc-f'){var fv=e.target.value;sh.floor=ANAME[fv]?fv:(+fv||0);updateStatusMsg()}
+  if(e.target.id==='sc-t'){var v=e.target.value;sh.scope=GROUPS.indexOf(v)>=0?v:'A';sh.floor=0;buildStatusSheet()}
+  else if(e.target.id==='sc-f'){var fv=e.target.value;sh.floor=isArea(sh.scope,fv)?fv:(+fv||0);updateStatusMsg()}
 });
+$('#p-form').addEventListener('submit',function(e){
+  e.preventDefault();
+  var inp=$('#p-mail'),err=$('#p-err'),mail=inp.value.trim().toLowerCase(),r=$('#p-rol').value,bad='';
+  if(!S.admin||!people)bad='No tienes permiso para agregar personas.';
+  else if(!/^[^\s@\/]+@[^\s@\/]+\.[^\s@\/]+$/.test(mail))bad='Escribe un correo válido, por ejemplo nombre@gmail.com.';
+  else if(S.people.some(function(p){return p.id===mail}))bad='Ese correo ya está en la lista.';
+  err.hidden=!bad;err.textContent=bad;
+  if(bad)return;
+  inp.value='';
+  savePerson(mail,ROLES.some(function(x){return x[0]===r})?r:'editor').then(function(ok){if(ok)toast('Persona agregada.')});
+});
+$('#p-mail').addEventListener('input',function(){$('#p-err').hidden=true});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
 function route(){
   var h=location.hash.replace('#','');
@@ -641,7 +747,8 @@ function subscribe(){
       if(pend['floors/'+d.id])return;
       var k=d.id.charAt(0);
       if(/^[NS]\d\d$/.test(d.id)){var f=+d.id.slice(1);if(f>=1&&f<=T[k].floors)S.floors[d.id]=norm(k,d.data())}
-      else if(/^[NS]-(ent|pas|pb)$/.test(d.id))S.floors[d.id]=normArea(d.data());
+      else if(d.id.charAt(1)==='-'&&isArea(k,d.id.slice(2)))S.floors[d.id]=normArea(d.data());
+      else if(/^[NS]-(ent|pas)$/.test(d.id))S.legacy[d.id]=normArea(d.data());
     });
     fresh(snap.metadata);S.loaded=true;render();
   },dead);
@@ -658,9 +765,14 @@ function subscribe(){
     });
     render();
   },function(){});
+  if(S.admin&&people)people.watch(function(list){
+    S.people=list.slice().sort(function(a,b){return a.id<b.id?-1:a.id>b.id?1:0});
+    render();
+  },function(){});
 }
 window.LampApp={start:function(ext){
   db=ext.db;user=ext.user;S.uid=ext.uid||null;S.ro=!!ext.ro;
+  S.admin=!!ext.admin;people=ext.people||null;me=ext.me||'';
   var h=location.hash.replace('#','');if(VIEWS.indexOf(h)>=0)S.view=h;
   render();subscribe();
 }};
