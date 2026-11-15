@@ -416,7 +416,7 @@ function render(){
   $('#sync').textContent=S.local?'Sin guardar':S.ro?'Solo lectura':S.err?'Sin conexión':!S.loaded?'Conectando':'Sincronizado';
   var m='';
   if(S.local)m='Esta vista no puede guardar datos compartidos. Los cambios se pierden al cerrar la página.';
-  else if(S.ro)m='Tu acceso es de solo consulta. Puedes ver el estado y preparar el mensaje de status, pero no cambiar datos.';
+  else if(S.ro)m='Tu acceso es de solo consulta. Puedes ver el estado de las lámparas y los insumos, pero no cambiar datos ni enviar mensajes.';
   else if(S.err)m='Se perdió la conexión con los datos. Vuelve a abrir la página para reconectar.';
   else if(S.slow)m=S.loaded?'Lo que ves puede estar desactualizado. La app sigue intentando conectar.':'Aún no se puede leer el estado. La app sigue intentando conectar.';
   var note=$('#note');note.hidden=!m;note.textContent=m;
@@ -440,6 +440,7 @@ function renderPasillos(){
   var t=T[S.tower],s=stats(S.tower,0);
   $('#stats').innerHTML='<div><dt>Ok</dt><dd class="ok">'+s.st[0]+'</dd></div><div><dt>Falla</dt><dd class="bad">'+s.st[1]+'</dd></div><div><dt>Baja luz</dt><dd class="low">'+s.st[3]+'</dd></div><div><dt>Interm.</dt><dd class="warn">'+s.st[2]+'</dd></div><div><dt>Sin tipo</dt><dd>'+s.unc+'</dd></div>';
   renderMig();
+  $('#open-status').hidden=S.ro;
   var pn=$('#pend-note'),unc=s.unc;
   pn.hidden=!S.loaded||!unc;
   pn.textContent='Primer recorrido: toca cada lámpara para registrar su potencia y si lleva driver. Faltan '+unc+' de '+s.n+' en esta sección.';
@@ -615,7 +616,7 @@ function stockStep(k,dlt){
 }
 function act(a,d){
   if(a==='close')return closeSheet();
-  if(a==='status'){S.sheet={type:'status',scope:S.tower,floor:0};buildStatusSheet();return openSheet()}
+  if(a==='status'){if(S.ro)return;S.sheet={type:'status',scope:S.tower,floor:0};buildStatusSheet();return openSheet()}
   if(a==='stk')return stockStep(d.k,+d.d);
   if(a==='migrate'){
     if(S.ro||!S.loaded)return;
