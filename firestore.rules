@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// Acceso por lista de personas.
+// Cada documento de la colección "personas" tiene como ID el correo de Google
+// en minúsculas. Quien está en la lista puede leer; quien además tiene el campo
+// booleano "edita" en true puede modificar. La lista solo se administra desde
+// la consola de Firebase.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function correo() {
+      return request.auth.token.email;
+    }
+    function lee() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/personas/$(correo()));
+    }
+    function edita() {
+      return lee()
+        && get(/databases/$(database)/documents/personas/$(correo())).data.edita == true;
+    }
+
+    match /personas/{email} {
+      allow get: if request.auth != null && request.auth.token.email == email;
+      allow list, write: if false;
+    }
+    match /floors/{id} {
+      allow read: if lee();
+      allow write: if edita();
+    }
+    match /meta/{id} {
+      allow read: if lee();
+      allow write: if edita();
+    }
+    match /log/{id} {
+      allow read: if lee();
+      allow write: if edita();
+    }
+  }
+}
