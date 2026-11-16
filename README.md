@@ -20,7 +20,8 @@ Estados de una lámpara: Ok, Falla, Baja luminosidad e Intermitente. Cualquier e
 
 | Archivo | Para qué sirve |
 | --- | --- |
-| `index.html` | La app completa (pantallas, lógica y estilos). |
+| `index.html` | Las pantallas y los estilos. |
+| `app.js` | La lógica de la app. |
 | `app-firebase.js` | Inicio de sesión con Google y conexión con Firestore. |
 | `firebase-config.js` | Datos del proyecto de Firebase. |
 | `firestore.rules` | Reglas de acceso. Se pegan en la consola de Firebase; subirlas al repositorio es opcional. |
@@ -37,13 +38,37 @@ Cada persona es un documento de la colección `personas` en Firestore. El ID del
 
 El primer administrador se crea a mano en la consola de Firebase: en su documento de `personas` se agrega el campo `admin`, tipo boolean, valor `true`. Desde ahí, los demás se manejan en la app. Un administrador no puede quitarse a sí mismo.
 
+## Cómo entra cada persona
+
+- Con Google: botón Entrar con Google. Sirve para Gmail y para cualquier cuenta de Google.
+- Con otro correo (Yahoo, Outlook, etc.): la primera vez escribe su correo y una contraseña de 8 caracteres o más y pulsa Crear cuenta. Le llega un correo con un enlace para confirmar su dirección; después de abrirlo vuelve a la app y pulsa Ya confirmé mi correo. Desde entonces entra con Entrar.
+
+## Registro cerrado
+
+La app es privada. Solo los correos que un administrador agregó en Personas pueden crear cuenta o entrar.
+
+- Crear cuenta: la app comprueba primero que el correo esté habilitado. Si no lo está, responde "Este correo no está habilitado" y no crea nada.
+- Entrar con Google: si la cuenta no está en la lista, la app la elimina y muestra el mismo aviso.
+- Reglas de Firestore: una cuenta que no está en la lista, o que no confirmó su correo, no puede leer ni escribir ningún dato, aunque se salte la app.
+- Candado final: cuando todas las personas ya tengan cuenta, en la consola de Firebase, Authentication, Settings, User actions, desmarca "Enable create (sign-up)". Desde ese momento nadie puede crear cuentas por ninguna vía. Para sumar a alguien, márcalo de nuevo mientras esa persona se registra.
+
+La colección `invitados` es un espejo de `personas` con documentos vacíos. Es lo único que se puede consultar sin sesión, y solo por correo exacto: responde si ese correo existe, sin listar a nadie ni mostrar permisos. La app la mantiene sola.
+
+## Seguridad
+
+- Correos: se usan como identificador de documento, así que se validan en la app y en las reglas (minúsculas, sin barras ni espacios, 100 caracteres como máximo).
+- Datos: las reglas limitan qué documentos existen, qué campos llevan y su tamaño. La app además limpia cada valor al leerlo.
+- Pantalla: los correos y nombres se muestran siempre como texto, nunca como HTML.
+- Política de seguridad de contenido: la página solo ejecuta sus propios archivos y los de Firebase y Google. Está en la etiqueta `Content-Security-Policy` de `index.html`. Si alguna vez la entrada con Google deja de abrir, revisa primero esa línea.
+- Permisos: se aplican en las reglas de Firestore, no solo ocultando botones.
+
 ## Instalación desde cero
 
 ### Parte 1. Firebase
 
 1. Entra a https://console.firebase.google.com y crea un proyecto. Google Analytics no es necesario.
 2. Agrega una app web (ícono `</>`), sin Firebase Hosting. Copia los seis valores del bloque `firebaseConfig` en `firebase-config.js`.
-3. Authentication: en Sign-in method, habilita Google.
+3. Authentication: en Sign-in method, habilita Google y también Email/Password (sin activar "Email link").
 4. Firestore: crea la base de datos en modo de producción.
 5. Reglas: en Firestore, pestaña Rules, pega el contenido de `firestore.rules` y publica.
 6. En Firestore, pestaña Data, crea la colección `personas` con tu documento: ID igual a tu correo en minúsculas, campos `edita` y `admin` en `true` (boolean).
