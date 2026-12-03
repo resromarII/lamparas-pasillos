@@ -17,12 +17,26 @@ Los pisos de las torres tienen cantidad fija de lámparas. En las áreas, los ni
 
 Tipos de lámpara:
 
-| Tipo | Dónde | Qué pide cuando tiene novedad |
+| Tipo | Falla o intermitencia | Baja luminosidad |
 | --- | --- | --- |
-| Panel de pasillo (18, 24 o 36 W) | Torres y áreas comunes | El driver de su potencia si lleva driver, o la lámpara completa si no lleva. |
-| Lámpara T8 de dos tubos de 120 cm | Estacionamiento | Cada tubo tiene su propio estado. Por tubo eliges qué se cambia: tubo, sócate T8 o ambos. |
-| Bombillo E27 (60 o 100 W) | Estacionamiento | Eliges qué se cambia: bombillo, sócate E27 o ambos. |
-| Lámpara de emergencia | En toda la app | La unidad completa. |
+| Panel con driver (genérico 18, 24 o 36 W, o modelo del catálogo) | El driver de su potencia. | La lámpara completa. |
+| Panel sin driver | La lámpara completa. | La lámpara completa. |
+| Vapoleta, reflector u otro modelo sin driver | La unidad completa. | La unidad completa. |
+| Lámpara T8 de dos tubos de 120 cm | Por tubo eliges: tubo, sócate T8 o ambos. | El tubo. |
+| Bombillo E27 (60 o 100 W) | Eliges: bombillo, sócate E27 o ambos. | El bombillo. |
+| Lámpara de emergencia (genérica o modelo del catálogo) | La unidad completa. | La unidad completa. |
+
+Cualquier tipo se puede agregar en cualquier área, nivel o en la rampa. En los pisos de las torres, cada lámpara puede ser un panel genérico o un modelo del catálogo; se cambia desde la ficha de la lámpara, campo Modelo.
+
+## Catálogo de modelos
+
+La pestaña Modelos, visible solo para administradores, guarda los modelos instalados: por ejemplo D-LPL-36W, una vapoleta LED o reflectores de 12, 24 o 50 W. Cada modelo lleva código o nombre, familia (panel, vapoleta, reflector, otro o emergencia), potencia y, en paneles y "otro", si lleva driver.
+
+- Un modelo nuevo aparece al instante en el menú Agregar de todos los celulares. No hay que tocar el código ni subir archivos.
+- Cada modelo suma su fila en Insumos y en la bodega. Los drivers se comparten por potencia.
+- Un modelo en uso no se borra: se desactiva, deja de aparecer en Agregar y las lámparas que ya lo tienen siguen igual. Uno sin uso se puede borrar.
+- Las lámparas del catálogo llevan un punto azul.
+- La T8 y los bombillos E27 siguen siendo tipos fijos, porque tienen tubos y sócates.
 
 Estados de una lámpara: Ok, Falla, Baja luminosidad e Intermitente.
 
@@ -54,7 +68,7 @@ Cada persona es un documento de la colección `personas` en Firestore. El ID del
 | --- | --- | --- |
 | Solo consulta | `edita: false` | Ver el estado de las lámparas, la bodega y los insumos requeridos. No ve el historial ni los mensajes de status y de solicitud. |
 | Registra lámparas | `edita: true` | Lo anterior, más cambiar lámparas, bodega y áreas, enviar los mensajes de status y de solicitud, y ver el historial. |
-| Administra | `edita: true`, `admin: true` | Lo anterior, más agregar, cambiar y quitar personas desde la pestaña Personas. |
+| Administra | `edita: true`, `admin: true` | Lo anterior, más agregar, cambiar y quitar personas en la pestaña Personas, manejar el catálogo en la pestaña Modelos y ajustar los niveles del estacionamiento. |
 
 El primer administrador se crea a mano en la consola de Firebase: en su documento de `personas` se agrega el campo `admin`, tipo boolean, valor `true`. Desde ahí, los demás se manejan en la app. Un administrador no puede quitarse a sí mismo.
 
@@ -77,7 +91,7 @@ La colección `invitados` es un espejo de `personas` con documentos vacíos. Es 
 ## Seguridad
 
 - Correos: se usan como identificador de documento, así que se validan en la app y en las reglas (minúsculas, sin barras ni espacios, 100 caracteres como máximo).
-- Datos: las reglas limitan qué documentos existen, qué campos llevan y su tamaño. La app además limpia cada valor al leerlo.
+- Datos: las reglas limitan qué documentos existen, qué campos llevan y su tamaño. La app además limpia cada valor al leerlo. La bodega no tiene claves fijas, porque suma una pieza por modelo; ahí las reglas limitan la cantidad y la app descarta al leer cualquier clave que no reconozca.
 - Pantalla: los correos y nombres se muestran siempre como texto, nunca como HTML.
 - Política de seguridad de contenido: la página solo ejecuta sus propios archivos y los de Firebase y Google. Está en la etiqueta `Content-Security-Policy` de `index.html`. Si alguna vez la entrada con Google deja de abrir, revisa primero esa línea.
 - Permisos: se aplican en las reglas de Firestore, no solo ocultando botones.
@@ -113,4 +127,4 @@ La colección `invitados` es un espejo de `personas` con documentos vacíos. Es 
 
 ## Límites del plan gratuito de Firebase
 
-El plan Spark incluye 1 GiB de datos, 50,000 lecturas y 20,000 escrituras por día. Este uso queda muy por debajo: cada apertura de la app hace unas 150 lecturas y cada cambio son 2 escrituras.
+El plan Spark incluye 1 GiB de datos, 50,000 lecturas y 20,000 escrituras por día. Este uso queda muy por debajo: cada apertura de la app hace unas 155 lecturas y cada cambio son 2 escrituras.

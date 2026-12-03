@@ -11,11 +11,17 @@ Object.keys(T).forEach(function(k){var t=T[k];t.zoneOf=[];t.z.forEach(function(z
 var W=[18,24,36],EW=[60,100];
 var PIECES=[];
 W.forEach(function(w){PIECES.push(['D'+w,'Driver '+w+' W'])});
+W.forEach(function(w){PIECES.push(['K'+w,'Lámpara '+w+' W con driver'])});
 W.forEach(function(w){PIECES.push(['L'+w,'Lámpara '+w+' W sin driver'])});
 PIECES.push(['B60','Bombillo E27 60 W'],['B100','Bombillo E27 100 W'],['T8','Tubo LED T8 120 cm'],['SE27','Sócate E27'],['ST8','Sócate T8'],['EM','Lámpara de emergencia']);
 var PNAME={};PIECES.forEach(function(p){PNAME[p[0]]=p[1]});
+// Catálogo de modelos: lo administra la app (meta/modelos). Cada modelo es una unidad completa,
+// con driver opcional en paneles y en "otro".
+var FAM=[['panel','Panel','Paneles'],['vap','Vapoleta','Vapoletas'],['ref','Reflector','Reflectores'],['otro','Otro','Otros'],['em','Emergencia','Emergencias']];
+var FNAME={},FPL={};FAM.forEach(function(x){FNAME[x[0]]=x[1];FPL[x[0]]=x[2]});
+var MAXM=100,RE_MID=/^[a-z0-9]{3,10}$/,RE_PIECE=/^(D\d{1,3}|K\d\d|L\d\d|B\d{2,3}|T8|SE27|ST8|EM|M[a-z0-9]{3,10})$/;
 var ST=['Ok','Falla','Intermitente','Baja luminosidad'],STL=['ok','falla','intermitente','baja luminosidad'],STORD=[0,1,3,2];
-var VIEWS=['pasillos','insumos','historial','personas'];
+var VIEWS=['pasillos','insumos','historial','modelos','personas'];
 var GROUPS=['N','S','C','E'];
 var GSHORT={N:'Torre Norte',S:'Torre Sur',C:'Comunes',E:'Estacionamiento'};
 var TAREAS=[['pb','PB'],['bas','Cuarto de basura'],['ele','Cuarto eléctrico'],['bom','Cuarto de bombas']];
@@ -27,12 +33,13 @@ var PNAMES={n:'Sección Norte',c:'Sección Centro',s:'Sección Sur'};
 var PLEV=18,PLEV_MAX=30;
 // Qué se cambia en una falla de T8 o E27: p = tubo o bombillo, s = sócate, a = ambos.
 var RPOPT=['p','s','a'];
-var TNAME={T8:'tubo T8',E27:'bombillo E27',EM:'lámpara de emergencia'};
+var TNAME={T8:'lámpara T8',E27:'bombillo E27',EM:'lámpara de emergencia',P:'panel'};
 var BOLT='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>';
 var MIG=[['ent','ent','Entrada principal'],['pas','pasc','Pasillo central (centro)']];
 var ROLES=[['admin','Administra personas y registra'],['editor','Registra lámparas'],['lector','Solo consulta']];
 var MAXA=60;
-var S={tower:'N',psec:'n',emEdit:false,plev:{n:PLEV,c:PLEV,s:PLEV},plevRm:null,view:'pasillos',floors:{},legacy:{},stock:{},logs:{},loaded:false,slow:false,err:false,ro:false,local:false,uid:null,sheet:null,admin:false,people:[],pRm:null};
+var S={tower:'N',psec:'n',emEdit:false,plev:{n:PLEV,c:PLEV,s:PLEV},plevRm:null,view:'pasillos',floors:{},legacy:{},stock:{},logs:{},loaded:false,slow:false,err:false,ro:false,local:false,uid:null,sheet:null,admin:false,people:[],pRm:null,
+  models:[],mloaded:false,mf:null,mErr:'',mRm:null};
 var db=null,user=null,people=null,me='',pend={},busy={},stkFrom={},stkT={},lastLamp=null,histRun=0,toastT=null,rep={key:'',file:null,canvas:null},repT=null;
 
 try{var tw=localStorage.getItem('torre');if(GROUPS.indexOf(tw)>=0)S.tower=tw;var psv=localStorage.getItem('psec');if(/^[ncsr]$/.test(psv||''))S.psec=psv}catch(e){}
@@ -55,9 +62,51 @@ function cleanAny(x){
   if(x.t==='T8')return{t:'T8',tu:[0,1].map(function(j){var u=(Array.isArray(x.tu)&&x.tu[j])||{};return{st:okSt(u.st),rp:RPOPT.indexOf(u.rp)>=0?u.rp:'p'}})};
   if(x.t==='E27')return{t:'E27',w:EW.indexOf(x.w)>=0?x.w:0,st:okSt(x.st),rp:RPOPT.indexOf(x.rp)>=0?x.rp:'p'};
   if(x.t==='EM')return{t:'EM',st:okSt(x.st)};
+  if(x.t==='M'&&typeof x.m==='string'&&RE_MID.test(x.m))return{t:'M',m:x.m,st:okSt(x.st)};
   return clean(x);
 }
-function norm(k,raw){var arr=raw&&Array.isArray(raw.l)?raw.l:[];return blank(k).map(function(b,i){return clean(arr[i])})}
+// Los pisos de las torres aceptan paneles genéricos o modelos del catálogo.
+function norm(k,raw){var arr=raw&&Array.isArray(raw.l)?raw.l:[];return blank(k).map(function(b,i){var x=arr[i];return x&&x.t==='M'?cleanAny(x):clean(x)})}
+/* ---- catálogo de modelos ---- */
+function famDrv(f){return f==='panel'||f==='otro'}
+function cleanName(s){return typeof s==='string'?s.replace(/[\u0000-\u001f\u007f]/g,'').replace(/\s+/g,' ').trim().slice(0,40):''}
+function cleanModel(x){
+  x=x||{};
+  if(typeof x.id!=='string'||!RE_MID.test(x.id))return null;
+  var n=cleanName(x.n);if(!n)return null;
+  var f=FNAME[x.f]?x.f:'otro',w=Math.floor(+x.w);w=w>=1&&w<=500?w:0;
+  return{id:x.id,n:n,f:f,w:w,d:famDrv(f)&&w>0&&x.d===true,on:x.on!==false};
+}
+function model(id){for(var i=0;i<S.models.length;i++)if(S.models[i].id===id)return S.models[i];return null}
+function modelOf(l){return l&&l.t==='M'?model(l.m):null}
+function isEmLamp(l){var m=modelOf(l);return l.t==='EM'||!!(m&&m.f==='em')}
+// Lámparas que pueden cambiar de modelo entre sí: paneles genéricos y modelos que no son de emergencia.
+function convertible(l){return!l.t||(l.t==='M'&&!isEmLamp(l))}
+function normName(s){return String(s).toLowerCase().replace(/[\s\-_.\/]/g,'')}
+function ruleText(m){
+  if(m.d)return'Falla o intermitencia pide el driver de '+m.w+' W. Baja luminosidad pide la lámpara completa.';
+  return'Cualquier novedad pide '+(m.f==='ref'?'un reflector completo nuevo':'la unidad completa')+'.';
+}
+function pname(k){
+  if(PNAME[k])return PNAME[k];
+  if(/^D\d{1,3}$/.test(k))return'Driver '+k.slice(1)+' W';
+  if(k.charAt(0)==='M'){var m=model(k.slice(1));return m?m.n:''}
+  return'';
+}
+function allPieces(){
+  var a=PIECES.map(function(p){return p[0]}),seen={};
+  a.forEach(function(k){seen[k]=1});
+  S.models.forEach(function(m){
+    if(m.d&&!seen['D'+m.w]){seen['D'+m.w]=1;a.push('D'+m.w)}
+    seen['M'+m.id]=1;a.push('M'+m.id);
+  });
+  return a;
+}
+function modelUse(){
+  var u={};
+  GROUPS.forEach(function(k){places(k).forEach(function(f){lamps(k,f).forEach(function(l){if(l.t==='M')u[l.m]=(u[l.m]||0)+1})})});
+  return u;
+}
 function normList(raw){var arr=raw&&Array.isArray(raw.l)?raw.l:[];return arr.slice(0,MAXA).map(cleanAny)}
 function lamps(k,f){return S.floors[fid(k,f)]||(typeof f==='number'?blank(k):[])}
 function places(k){
@@ -104,19 +153,23 @@ function typeText(l){
   if(l.t==='T8')return'T8 de dos tubos';
   if(l.t==='E27')return'bombillo E27 '+(l.w?l.w+' W':'potencia por confirmar');
   if(l.t==='EM')return'lámpara de emergencia';
+  if(l.t==='M'){var m=modelOf(l);return m?m.n+(m.w&&m.n.indexOf(String(m.w))<0?', '+m.w+' W':''):'modelo no disponible'}
   if(!l.w&&l.d===null)return'tipo por confirmar';
   return(l.w?l.w+' W':'potencia por confirmar')+(l.d===null?', driver por confirmar':l.d?' con driver':' sin driver');
 }
-function untyped(l){return l.t==='E27'?!l.w:(!l.t&&!piece(l))}
+function untyped(l){return l.t==='E27'?!l.w:l.t==='M'?S.mloaded&&!modelOf(l):(!l.t&&!piece(l))}
 function partsFor(rp,main,sock){return rp==='s'?[sock]:rp==='a'?[main,sock]:[main]}
 // Piezas que pide una lámpara con novedad. u cuenta las que no se pueden pedir por falta de tipo.
+// Baja luminosidad cambia la fuente de luz: lámpara completa en paneles, tubo en T8, bombillo en E27.
 function needsOf(l){
   var o={p:[],u:0};
-  if(l.t==='T8'){l.tu.forEach(function(u){if(u.st)o.p=o.p.concat(partsFor(u.rp,'T8','ST8'))});return o}
+  if(l.t==='T8'){l.tu.forEach(function(u){if(u.st)o.p=o.p.concat(u.st===3?['T8']:partsFor(u.rp,'T8','ST8'))});return o}
   if(!l.st)return o;
-  if(l.t==='E27'){partsFor(l.rp,l.w?'B'+l.w:null,'SE27').forEach(function(x){if(x)o.p.push(x);else o.u++});return o}
+  if(l.t==='E27'){var b=l.w?'B'+l.w:null;(l.st===3?[b]:partsFor(l.rp,b,'SE27')).forEach(function(x){if(x)o.p.push(x);else o.u++});return o}
   if(l.t==='EM'){o.p.push('EM');return o}
-  var p=piece(l);if(p)o.p.push(p);else o.u++;
+  if(l.t==='M'){var m=modelOf(l);if(!m)o.u++;else o.p.push(m.d&&l.st!==3?'D'+m.w:'M'+m.id);return o}
+  if(!piece(l)){o.u++;return o}
+  o.p.push(l.d?(l.st===3?'K':'D')+l.w:'L'+l.w);
   return o;
 }
 function issueText(l){
@@ -154,7 +207,12 @@ function writeErr(e){
   else toast('No se guardó el último cambio. Revisa la conexión.');
 }
 function setFloor(k,f,arr){S.floors[fid(k,f)]=arr;write('floors/'+fid(k,f),{l:arr})}
-function writeStock(){var o={};PIECES.forEach(function(p){o[p[0]]=S.stock[p[0]]||0});write('meta/stock',o)}
+function writeStock(){
+  var o={};PIECES.forEach(function(p){o[p[0]]=0});
+  Object.keys(S.stock).forEach(function(k){if(RE_PIECE.test(k)&&(S.stock[k]||0)>0)o[k]=S.stock[k]});
+  write('meta/stock',o);
+}
+function writeModels(){write('meta/modelos',{m:S.models.map(function(m){return{id:m.id,n:m.n,f:m.f,w:m.w,d:m.d,on:m.on}})})}
 function writePlev(){write('meta/parking',{n:S.plev.n,c:S.plev.c,s:S.plev.s})}
 function takeStock(ps){
   var o=Object.assign({},S.stock),got=[];
@@ -171,10 +229,11 @@ function addLog(ev){
 
 /* ---- calculos ---- */
 function statsP(k,pl){
-  var o={n:0,st:[0,0,0,0],w:{0:0,18:0,24:0,36:0},dy:0,dn:0,du:0,unc:0,ty:{T8:0,E60:0,E100:0,E0:0,EM:0},issues:[]};
+  var o={n:0,st:[0,0,0,0],w:{0:0,18:0,24:0,36:0},dy:0,dn:0,du:0,unc:0,ty:{T8:0,E60:0,E100:0,E0:0,EM:0},mod:{},issues:[]};
   pl.forEach(function(p){lamps(k,p).forEach(function(l,i){
     var s=lampSt(l);o.n++;o.st[s]++;
     if(!l.t){o.w[l.w]++;if(l.d===null)o.du++;else if(l.d)o.dy++;else o.dn++}
+    else if(l.t==='M')o.mod[l.m]=(o.mod[l.m]||0)+1;
     else if(l.t==='E27')o.ty['E'+(l.w||0)]++;
     else o.ty[l.t]++;
     if(untyped(l))o.unc++;
@@ -185,10 +244,10 @@ function statsP(k,pl){
 }
 function stats(k,f){return statsP(k,placesFor(k,f))}
 function need(){
-  var req={},unk=0;PIECES.forEach(function(p){req[p[0]]=0});
-  GROUPS.forEach(function(k){places(k).forEach(function(f){lamps(k,f).forEach(function(l){var r=needsOf(l);r.p.forEach(function(p){req[p]++});unk+=r.u})})});
-  var tot=0;PIECES.forEach(function(p){tot+=Math.max(0,req[p[0]]-(S.stock[p[0]]||0))});
-  return{req:req,unk:unk,tot:tot};
+  var req={},unk=0,ps=allPieces();ps.forEach(function(p){req[p]=0});
+  GROUPS.forEach(function(k){places(k).forEach(function(f){lamps(k,f).forEach(function(l){var r=needsOf(l);r.p.forEach(function(p){if(!(p in req)){req[p]=0;ps.push(p)}req[p]++});unk+=r.u})})});
+  var tot=0;ps.forEach(function(p){tot+=Math.max(0,req[p]-(S.stock[p]||0))});
+  return{req:req,unk:unk,tot:tot,ps:ps};
 }
 function subRows(k){
   if(k==='E')return PSEC.map(function(p){return{name:p[1],pl:levels(p[0])}}).concat([{name:'Rampa',pl:['ram']}]);
@@ -206,6 +265,7 @@ function distText(s){
   if(s.ty.E100)w.push('E27 100 W: '+s.ty.E100);
   if(s.ty.E0)w.push('E27 sin potencia: '+s.ty.E0);
   if(s.ty.EM)w.push('emergencia: '+s.ty.EM);
+  Object.keys(s.mod).forEach(function(id){var m=model(id);w.push((m?m.n:'modelo no disponible')+': '+s.mod[id])});
   return w.join(', ');
 }
 function statusMsg(scope,floor){
@@ -233,7 +293,7 @@ function statusMsg(scope,floor){
 }
 function insMsg(nd){
   var t='*Solicitud de insumos de iluminación*\n'+now()+'\n\n',used=false;
-  PIECES.forEach(function(p){var st=S.stock[p[0]]||0,ped=Math.max(0,nd.req[p[0]]-st);if(nd.req[p[0]]&&st)used=true;if(ped)t+=p[1]+': '+ped+'\n'});
+  nd.ps.forEach(function(p){var st=S.stock[p]||0,ped=Math.max(0,nd.req[p]-st);if(nd.req[p]&&st)used=true;if(ped)t+=pname(p)+': '+ped+'\n'});
   if(!nd.tot)t+='Sin requerimientos por ahora.\n';
   else t+='\nTotal a pedir: '+nd.tot+(nd.tot===1?' pieza':' piezas')+'\n';
   if(used)t+='Ya se descontó lo que hay en bodega.\n';
@@ -273,7 +333,7 @@ function wrapText(ctx,txt,max){
 }
 async function drawReport(scope,floor){
   var d=reportData(scope,floor),nd=need();
-  var ped=PIECES.map(function(p){return{n:p[1],c:Math.max(0,nd.req[p[0]]-(S.stock[p[0]]||0))}}).filter(function(x){return x.c});
+  var ped=nd.ps.map(function(p){return{n:pname(p),c:Math.max(0,nd.req[p]-(S.stock[p]||0))}}).filter(function(x){return x.c});
   if(document.fonts&&document.fonts.ready){try{await document.fonts.ready}catch(e){}}
   var C={bg:'#ffffff',fg:'#16202a',mu:'#566473',ln:'#d3dae2',tr:'#e9eef3',ok:'#2f9e6a',bad:'#d14343',low:'#7d5fd0',warn:'#d9a21b'};
   var FD='"Space Grotesk", Inter, system-ui, sans-serif',FB='Inter, system-ui, sans-serif';
@@ -357,18 +417,20 @@ function render(){
   else if(S.err)m='Se perdió la conexión con los datos. Vuelve a abrir la página para reconectar.';
   else if(S.slow)m=S.loaded?'Lo que ves puede estar desactualizado. La app sigue intentando conectar.':'Aún no se puede leer el estado. La app sigue intentando conectar.';
   var note=$('#note');note.hidden=!m;note.textContent=m;
-  if(S.view==='personas'&&!S.admin)S.view='pasillos';
+  if((S.view==='personas'||S.view==='modelos')&&!S.admin)S.view='pasillos';
   if(S.view==='historial'&&S.ro)S.view='pasillos';
   VIEWS.forEach(function(v){
     $('#v-'+v).hidden=S.view!==v;
     var a=$('#nav-'+v);if(S.view===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
   $('#nav-personas').hidden=!S.admin;
+  $('#nav-modelos').hidden=!S.admin;
   $('#nav-historial').hidden=S.ro;
   var nd=need(),nb=$('#nb');nb.hidden=!nd.tot;nb.textContent=nd.tot;
   if(S.view==='pasillos')renderPasillos();
   else if(S.view==='insumos')renderInsumos(nd);
   else if(S.view==='historial')renderHist();
+  else if(S.view==='modelos')renderModels();
   else renderPeople();
   if(S.sheet){if(S.sheet.type==='lamp')renderLampSheet();else if(S.sheet.type==='add')renderAddSheet();else updateStatusMsg()}
 }
@@ -381,6 +443,12 @@ function chip(k,f,i,l){
     lab+=STL[s];
     if(l.t==='E27'){cls+=' e27'+(l.w?'':' du');inner=l.w||'?'}
     else if(l.t==='EM'){cls+=' em';inner=BOLT}
+    else if(l.t==='M'){
+      var m=modelOf(l);cls+=' cm';
+      if(!m){cls+=' du';inner='?'}
+      else if(m.f==='em'){cls+=' em';inner=BOLT}
+      else{cls+=m.f==='vap'?' vap':m.f==='ref'?' ref':m.d?' dy':'';inner=m.w||'?'}
+    }
     else{cls+=' '+(l.d===null?'du':l.d?'dy':'dn');inner=l.w||'?'}
   }
   return'<button type="button" class="'+cls+'" data-f="'+f+'" data-i="'+i+'" aria-label="'+esc(lab)+'">'+inner+'</button>';
@@ -413,7 +481,7 @@ function renderPasillos(){
       var ef='e'+pad(f),em=lamps(k,ef);
       if(em.length||(S.emEdit&&!S.ro)){
         h+='<div class="erow"><span class="fl em-l">Emerg.</span><div class="area-l">'+em.map(function(l,n){return chip(k,ef,n,l)}).join('');
-        if(S.emEdit&&!S.ro&&em.length<MAXA)h+='<button type="button" class="add sm" data-act="addEm" data-k="'+ef+'">+ Emergencia</button>';
+        if(S.emEdit&&!S.ro&&em.length<MAXA)h+='<button type="button" class="add sm" data-act="addMenu" data-k="'+ef+'">+ Emergencia</button>';
         h+='</div></div>';
       }
     }
@@ -425,12 +493,12 @@ function renderAreas(){
   var k=S.tower,box=$('#areas'),h='';
   if(k==='E')return renderParking();
   $('#areas-t').textContent=k==='C'?'Áreas compartidas por las dos torres':'Áreas de la Torre '+T[k].name;
-  $('#areas-hint').textContent='Agrega las lámparas de cada área durante el recorrido. Cada lámpara nueva copia el tipo de la anterior; tócala para corregirlo.';
+  $('#areas-hint').textContent='Toca "+ Agregar" en un área para sumar lámparas: paneles, modelos del catálogo, tubos, bombillos o emergencias. Toca una lámpara para corregirla.';
   AREAS[k].forEach(function(a){
     var ls=lamps(k,a[0]);
     h+='<div class="area"><div class="area-h"><strong>'+a[1]+'</strong><span>'+plural(ls.length,'lámpara','lámparas')+'</span></div><div class="area-l">';
     h+=ls.map(function(l,i){return chip(k,a[0],i,l)}).join('');
-    if(!S.ro&&ls.length<MAXA)h+='<button type="button" class="add" data-act="addLamp" data-k="'+a[0]+'">+ Agregar</button><button type="button" class="add" data-act="addEm" data-k="'+a[0]+'">+ Emergencia</button>';
+    if(!S.ro&&ls.length<MAXA)h+='<button type="button" class="add" data-act="addMenu" data-k="'+a[0]+'">+ Agregar</button>';
     else if(!ls.length)h+='<span class="hint">Sin lámparas registradas.</span>';
     h+='</div></div>';
   });
@@ -439,7 +507,7 @@ function renderAreas(){
 function renderParking(){
   var box=$('#areas'),sec=S.psec,h='';
   $('#areas-t').textContent='Estacionamiento';
-  $('#areas-hint').textContent='El nivel 1 es el de la entrada. Toca "+" en un nivel para agregar lámparas T8, bombillos E27 o lámparas de emergencia.';
+  $('#areas-hint').textContent='El nivel 1 es el de la entrada. Toca "+" en un nivel para agregar lámparas T8, bombillos E27, modelos del catálogo o emergencias.';
   h+='<div class="seg" role="group" aria-label="Sección del estacionamiento">'+PSEC.map(function(p){return'<button type="button" data-act="psec" data-v="'+p[0]+'" aria-pressed="'+(sec===p[0])+'">'+p[2]+'<span class="cnt">'+S.plev[p[0]]+' niveles</span></button>'}).join('')+'<button type="button" data-act="psec" data-v="r" aria-pressed="'+(sec==='r')+'">Rampa<span class="cnt">'+plural(lamps('E','ram').length,'lámpara','lámparas')+'</span></button></div>';
   if(sec==='r'){
     var rl=lamps('E','ram');
@@ -486,16 +554,68 @@ function renderPeople(){
   });
   keepFocus(box,function(){box.innerHTML=h});
 }
+function blankMf(){return{id:'',n:'',f:'panel',w:'',d:true}}
+function mfModel(){var f=S.mf,w=Math.floor(+f.w);w=w>=1&&w<=500?w:0;return{f:f.f,w:w,d:famDrv(f.f)&&!!f.d&&w>0}}
+function mfRule(){
+  var f=S.mf;
+  if(famDrv(f.f)&&f.d&&!mfModel().w)return'Indica la potencia: el driver se pide por potencia.';
+  return ruleText(mfModel());
+}
+function renderModels(){
+  if(!S.mf)S.mf=blankMf();
+  var f=S.mf,use=modelUse(),fb=$('#m-form'),h='';
+  h+='<h3>'+(f.id?'Editar modelo':'Nuevo modelo')+'</h3>';
+  h+='<div><label class="lbl" for="m-n">Código o nombre</label><input id="m-n" type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="D-LPL-36W" value="'+esc(f.n)+'"></div>';
+  h+='<fieldset><legend>Familia</legend><div class="seg wrap fam">'+FAM.map(function(x){return'<button type="button" data-act="mfam" data-v="'+x[0]+'" aria-pressed="'+(f.f===x[0])+'">'+x[1]+'</button>'}).join('')+'</div></fieldset>';
+  h+='<div><label class="lbl" for="m-w">Potencia en W (opcional si no lleva driver)</label><input id="m-w" type="number" inputmode="numeric" min="1" max="500" step="1" value="'+esc(f.w)+'"></div>';
+  if(famDrv(f.f))h+='<fieldset><legend>Driver</legend><div class="seg"><button type="button" data-act="mdrv" data-v="1" aria-pressed="'+(!!f.d)+'">Con driver</button><button type="button" data-act="mdrv" data-v="0" aria-pressed="'+(!f.d)+'">Sin driver</button></div></fieldset>';
+  h+='<p class="hint" id="m-rule">'+esc(mfRule())+'</p>';
+  h+='<p class="err" id="m-err"'+(S.mErr?'':' hidden')+'>'+esc(S.mErr)+'</p>';
+  h+='<div class="acts"><button type="button" class="btn primary" data-act="msave">'+(f.id?'Guardar cambios':'Agregar modelo')+'</button>'+(f.id?'<button type="button" class="btn" data-act="mcancel">Cancelar</button>':'')+'</div>';
+  keepFocus(fb,function(){fb.innerHTML=h});
+  var box=$('#m-list'),lh='';
+  if(!S.models.length)lh='<li><span class="mail hint">'+(S.mloaded?'Aún no hay modelos. Los paneles genéricos, la T8, los bombillos E27 y la emergencia genérica siempre están disponibles.':'Cargando modelos…')+'</span></li>';
+  FAM.forEach(function(x){S.models.filter(function(m){return m.f===x[0]}).forEach(function(m){
+    var n=use[m.id]||0,det=[FNAME[m.f]];
+    if(m.w)det.push(m.w+' W');if(famDrv(m.f))det.push(m.d?'con driver':'sin driver');
+    det.push(n?plural(n,'en uso','en uso'):'sin uso');if(!m.on)det.push('inactivo');
+    lh+='<li'+(m.on?'':' class="off"')+'><span class="mail"><strong>'+esc(m.n)+'</strong><span class="cnt">'+esc(det.join(' · '))+'</span></span>';
+    lh+='<span class="acts-sm"><button type="button" class="x" data-act="medit" data-k="'+m.id+'">Editar</button>';
+    if(n)lh+='<button type="button" class="x" data-act="mtog" data-k="'+m.id+'">'+(m.on?'Desactivar':'Activar')+'</button>';
+    else lh+='<button type="button" class="x" data-act="mdel" data-k="'+m.id+'">'+(S.mRm===m.id?'Confirmar':'Borrar')+'</button>';
+    lh+='</span></li>';
+  })});
+  keepFocus(box,function(){box.innerHTML=lh});
+}
+function newId(){var id;do{id=(Date.now().toString(36)+Math.random().toString(36).slice(2,6)).slice(-8)}while(!RE_MID.test(id)||model(id));return id}
+function saveModel(){
+  if(!S.admin||S.ro)return;
+  var f=S.mf,n=cleanName(String(f.n||'')),raw=String(f.w).trim(),w=raw===''?0:Number(raw),err='',old=f.id?model(f.id):null,use=modelUse();
+  if(!n)err='Escribe el código o nombre del modelo.';
+  else if(raw!==''&&!(Number.isInteger(w)&&w>=1&&w<=500))err='La potencia va de 1 a 500 W. Déjala vacía si no la sabes.';
+  else if(famDrv(f.f)&&f.d&&!w)err='Con driver hay que indicar la potencia: el driver se pide por potencia.';
+  else if(S.models.some(function(m){return m.id!==f.id&&normName(m.n)===normName(n)}))err='Ya existe un modelo con ese nombre.';
+  else if(!old&&S.models.length>=MAXM)err='Llegaste al máximo de '+MAXM+' modelos. Borra los que no uses.';
+  else if(old&&use[old.id]&&(old.f==='em')!==(f.f==='em'))err='Este modelo está en uso: no puede pasar de emergencia a otra familia ni al revés.';
+  S.mErr=err;
+  if(err)return render();
+  var o={id:old?old.id:newId(),n:n,f:f.f,w:w,d:famDrv(f.f)&&!!f.d&&w>0,on:old?old.on:true};
+  S.models=old?S.models.map(function(m){return m.id===old.id?o:m}):S.models.concat([o]);
+  writeModels();addLog({a:'cat',op:old?'edit':'alta',n:n});
+  S.mf=blankMf();S.mRm=null;
+  toast(old?'Modelo actualizado.':'Modelo agregado. Ya aparece al agregar lámparas.');
+  render();
+}
 function savePerson(mail,r){
   return people.save(mail,{edita:r!=='lector',admin:r==='admin'}).then(function(){return true},function(){toast('No se pudo guardar el cambio. Revisa tu permiso y la conexión.');return false});
 }
 function renderInsumos(nd){
   var h='';
-  PIECES.forEach(function(p){
-    var k=p[0],st=S.stock[k]||0,ped=Math.max(0,nd.req[k]-st);
-    h+='<tr><td>'+p[1]+'</td><td>'+nd.req[k]+'</td><td>';
+  nd.ps.forEach(function(k){
+    var nm=esc(pname(k)||'Pieza sin modelo'),st=S.stock[k]||0,ped=Math.max(0,nd.req[k]-st);
+    h+='<tr><td>'+nm+'</td><td>'+nd.req[k]+'</td><td>';
     if(S.ro)h+=st;
-    else h+='<span class="stp"><button type="button" data-act="stk" data-k="'+k+'" data-d="-1" aria-label="Quitar 1 '+p[1]+' de bodega">−</button><output>'+st+'</output><button type="button" data-act="stk" data-k="'+k+'" data-d="1" aria-label="Agregar 1 '+p[1]+' a bodega">+</button></span>';
+    else h+='<span class="stp"><button type="button" data-act="stk" data-k="'+k+'" data-d="-1" aria-label="Quitar 1 '+nm+' de bodega">−</button><output>'+st+'</output><button type="button" data-act="stk" data-k="'+k+'" data-d="1" aria-label="Agregar 1 '+nm+' a bodega">+</button></span>';
     h+='</td><td class="ped'+(ped?'':' z')+'">'+ped+'</td></tr>';
   });
   var tb=$('#tbl');keepFocus(tb,function(){tb.innerHTML=h});
@@ -509,8 +629,11 @@ function desc(e){
   var t=T[e.k],okf=validPlace(e.k,e.f),oki=okf&&Number.isInteger(e.i)&&e.i>=0&&e.i<(typeof e.f==='number'?t.n:MAXA);
   var tb=Number.isInteger(e.tb)&&e.tb>=0&&e.tb<2?', tubo '+(e.tb+1):'';
   var loc=oki?gName(e.k)+', '+placeName(e.f)+', '+lampName(e.k,e.f,e.i)+tb:'';
-  var ty=(W.indexOf(e.w)>=0?e.w+' W ':'')+(e.d?'con driver':'sin driver');
-  function names(a){return(Array.isArray(a)?a:[]).filter(function(p){return PNAME[p]}).map(function(p){return PNAME[p]}).join(', ')}
+  var em=typeof e.m==='string'?model(e.m):null;
+  var ty=typeof e.m==='string'?(em?em.n:'un modelo ya borrado'):(W.indexOf(e.w)>=0?e.w+' W ':'')+(e.d?'con driver':'sin driver');
+  function names(a){return(Array.isArray(a)?a:[]).filter(function(p){return typeof p==='string'&&pname(p)}).map(pname).join(', ')}
+  if(e.a==='cat'){var op={alta:'se agregó',edit:'se editó',off:'se desactivó',on:'se activó',del:'se borró'}[e.op];return op?'Modelos: '+op+' '+cleanName(e.n):'Modelos: cambio registrado'}
+  if(e.a==='modelo'&&oki)return loc+': modelo '+(e.m?ty:e.g==='EM'?'emergencia genérica':'panel genérico');
   if(e.a==='st'&&oki&&ST[e.from]&&ST[e.to])return loc+': '+ST[e.from]+' → '+ST[e.to];
   if(e.a==='rep'&&oki){
     if(Array.isArray(e.ps)){var dn=names(e.dn);return loc+': reemplazada'+(dn?', se descontó de bodega: '+dn:', sin descuento de bodega')}
@@ -518,13 +641,13 @@ function desc(e){
   }
   if(e.a==='tipo'&&oki)return e.t==='E27'?loc+': bombillo E27 '+(EW.indexOf(e.w)>=0?e.w+' W':''):loc+': tipo '+ty;
   if(e.a==='tipoPiso'&&okf)return gName(e.k)+', '+placeName(e.f)+': '+(typeof e.f==='number'?'todo el piso':'toda el área')+' como '+ty;
-  if(e.a==='alta'&&okf)return gName(e.k)+', '+placeName(e.f)+': '+(TNAME[e.t]||'lámpara')+' agregada';
+  if(e.a==='alta'&&okf)return gName(e.k)+', '+placeName(e.f)+': '+(e.t==='M'?ty:e.t==='P'&&W.indexOf(e.w)>=0?'panel '+ty:(TNAME[e.t]||'lámpara'))+' agregada';
   if(e.a==='baja'&&oki)return loc+': lámpara quitada';
   if(e.a==='tipoTorre'&&t)return gName(e.k)+': '+(e.k==='C'?'todas las áreas':'toda la torre')+' como '+ty;
   if(e.a==='migra')return'Áreas compartidas: lámparas pasadas desde la estructura anterior';
   if(e.a==='nivel'&&PNAMES[e.sec])return'Estacionamiento, '+PNAMES[e.sec].toLowerCase()+': de '+(+e.from||0)+' a '+(+e.to||0)+' niveles';
   if(e.a==='copiaNivel'&&okf)return'Estacionamiento, '+placeName(e.f)+': copiado a '+plural(+e.n||0,'nivel vacío','niveles vacíos');
-  if(e.a==='stock'&&PNAME[e.p])return'Bodega, '+PNAME[e.p]+': '+(+e.from||0)+' → '+(+e.to||0);
+  if(e.a==='stock'&&typeof e.p==='string'&&pname(e.p))return'Bodega, '+pname(e.p)+': '+(+e.from||0)+' → '+(+e.to||0);
   return'Cambio registrado';
 }
 function allEvents(){
@@ -557,46 +680,73 @@ function segSt(act,cur,extra){return'<div class="seg wrap">'+STORD.map(function(
 function segRp(act,cur,main,extra){return'<div class="seg">'+[['p',main],['s','Sócate'],['a','Ambos']].map(function(o){return'<button type="button" data-act="'+act+'" data-v="'+o[0]+'"'+(extra||'')+' aria-pressed="'+(cur===o[0])+'">'+o[1]+'</button>'}).join('')+'</div>'}
 function repLabel(ps){
   var have=ps.filter(function(p){return(S.stock[p]||0)>0}),miss=ps.filter(function(p){return!((S.stock[p]||0)>0)});
-  var nm=function(a,j){return a.map(function(p){return PNAME[p]}).join(j)};
+  var nm=function(a,j){return a.map(function(p){return esc(pname(p))}).join(j)};
   if(!have.length)return'Reemplazada: marcar Ok (bodega sin '+nm(ps,' ni ')+')';
   return'Reemplazada: descontar de bodega '+nm(have,' y ')+(miss.length?' (sin '+nm(miss,' ni ')+' en bodega)':'');
 }
+// Modelos a los que puede pasar una lámpara: las de emergencia entre sí, y los paneles con los modelos que no son de emergencia.
+function modelOpts(l){
+  if(l.t==='T8'||l.t==='E27')return null;
+  var em=isEmLamp(l),o=[[em?'EM':'P',em?'Emergencia genérica':'Panel genérico (potencia y driver)']];
+  S.models.forEach(function(m){if((m.f==='em')===em&&(m.on||(l.t==='M'&&l.m===m.id)))o.push(['M'+m.id,m.n+(m.on?'':' (inactivo)')])});
+  if(l.t==='M'&&!modelOf(l))o.push(['M'+l.m,'Modelo no disponible']);
+  return o.length>1?o:null;
+}
+function curKey(l){return l.t==='M'?'M'+l.m:l.t==='EM'?'EM':'P'}
+function modSel(l){
+  var o=modelOpts(l);if(!o)return'';
+  var c=curKey(l);
+  return'<div><label class="lbl" for="lm-mod">Modelo</label><select id="lm-mod">'+o.map(function(x){return'<option value="'+x[0]+'"'+(x[0]===c?' selected':'')+'>'+esc(x[1])+'</option>'}).join('')+'</select></div>';
+}
+function convCount(k){var n=0;places(k).forEach(function(q){lamps(k,q).forEach(function(x){if(convertible(x))n++})});return n}
+function applyBtns(k,isF,sh){
+  return'<div class="acts"><button type="button" class="btn" data-act="applyFloor">'+(isF?'Mismo tipo en todo el piso':'Mismo tipo en toda el área')+'</button><button type="button" class="btn" data-act="applyTower">'+(sh.confirm?'Confirmar: cambia '+convCount(k)+' lámparas':(k==='C'?'Mismo tipo en todas las compartidas':k==='E'?'Mismo tipo en todo el estacionamiento':'Mismo tipo en toda la torre'))+'</button></div>';
+}
+function repBtn(l){var r=needsOf(l);return r.u||!r.p.length?'':'<button type="button" class="btn full" data-act="rep">'+repLabel(r.p)+'</button>'}
 function renderLampSheet(){
   var sh=S.sheet,k=sh.k,f=sh.f,i=sh.i,t=T[k],isF=typeof f==='number',l=lamps(k,f)[i],box=$('#sheet');
   if(!l)return closeSheet();
   var sub='Lámpara '+(i+1)+(isF?', '+t.zoneOf[i]:'')+(l.t?', '+typeText(l):'');
-  var h='<div class="sh-head"><div><h2 id="sh-t">'+gName(k)+', '+placeName(f)+'</h2><p class="sub">'+sub+'</p></div><button type="button" class="x" data-act="close">Cerrar</button></div>';
+  var h='<div class="sh-head"><div><h2 id="sh-t">'+gName(k)+', '+placeName(f)+'</h2><p class="sub">'+esc(sub)+'</p></div><button type="button" class="x" data-act="close">Cerrar</button></div>';
   if(S.ro){
-    h+='<p>'+(l.t==='T8'?l.tu.map(function(u,j){return'Tubo '+(j+1)+': '+ST[u.st]}).join('. '):'Estado: '+ST[l.st])+'. Tipo: '+typeText(l)+'.</p><p class="hint">Tu acceso es de solo lectura.</p>';
+    h+='<p>'+(l.t==='T8'?l.tu.map(function(u,j){return'Tubo '+(j+1)+': '+ST[u.st]}).join('. '):'Estado: '+ST[l.st])+'. Tipo: '+esc(typeText(l))+'.</p><p class="hint">Tu acceso es de solo lectura.</p>';
   }else if(l.t==='T8'){
     l.tu.forEach(function(u,j){
       var x=' data-t="'+j+'"';
       h+='<fieldset class="tube"><legend>Tubo '+(j+1)+'</legend>'+segSt('tst',u.st,x);
-      if(u.st){
-        h+='<span class="lbl">Qué se cambia</span>'+segRp('trp',u.rp,'Tubo',x);
-        h+='<button type="button" class="btn full" data-act="trep" data-t="'+j+'">'+repLabel(partsFor(u.rp,'T8','ST8')).replace('Reemplazada','Tubo '+(j+1)+' reemplazado')+'</button>';
-      }
+      if(u.st===3)h+='<p class="hint">Baja luminosidad: se cambia el tubo.</p>';
+      else if(u.st)h+='<span class="lbl">Qué se cambia</span>'+segRp('trp',u.rp,'Tubo',x);
+      if(u.st)h+='<button type="button" class="btn full" data-act="trep" data-t="'+j+'">'+repLabel(u.st===3?['T8']:partsFor(u.rp,'T8','ST8')).replace('Reemplazada','Tubo '+(j+1)+' reemplazado')+'</button>';
       h+='</fieldset>';
     });
   }else if(l.t==='E27'){
     h+='<fieldset><legend>Estado</legend>'+segSt('st',l.st)+'</fieldset>';
     h+='<fieldset><legend>Potencia</legend><div class="seg">'+EW.map(function(w){return'<button type="button" data-act="w" data-v="'+w+'" aria-pressed="'+(l.w===w)+'">'+w+' W</button>'}).join('')+'</div></fieldset>';
-    if(l.st){
-      h+='<fieldset><legend>Qué se cambia</legend>'+segRp('rp',l.rp,'Bombillo')+'</fieldset>';
-      var r=needsOf(l);
-      h+=r.u?'<p class="hint">Elige la potencia para poder pedir el bombillo.</p>':'<button type="button" class="btn full" data-act="rep">'+repLabel(r.p)+'</button>';
-    }
+    if(l.st===3)h+='<p class="hint">Baja luminosidad: se cambia el bombillo.</p>';
+    else if(l.st)h+='<fieldset><legend>Qué se cambia</legend>'+segRp('rp',l.rp,'Bombillo')+'</fieldset>';
+    if(l.st)h+=needsOf(l).u?'<p class="hint">Elige la potencia para poder pedir el bombillo.</p>':repBtn(l);
   }else if(l.t==='EM'){
+    h+=modSel(l);
     h+='<fieldset><legend>Estado</legend>'+segSt('st',l.st)+'</fieldset>';
-    if(l.st)h+='<button type="button" class="btn full" data-act="rep">'+repLabel(['EM'])+'</button>';
+    if(l.st)h+=repBtn(l);
+  }else if(l.t==='M'){
+    var m=modelOf(l);
+    h+=modSel(l);
+    h+='<fieldset><legend>Estado</legend>'+segSt('st',l.st)+'</fieldset>';
+    if(l.st)h+=m?repBtn(l):'<p class="hint">Este modelo ya no está en el catálogo. Elige otro modelo para poder pedir el insumo.</p>';
+    if(m)h+='<p class="hint">'+esc(ruleText(m))+'</p>';
+    if(m&&m.f!=='em')h+=applyBtns(k,isF,sh);
   }else{
     var p=piece(l);
+    h+=modSel(l);
     h+='<fieldset><legend>Estado</legend>'+segSt('st',l.st)+'</fieldset>';
-    if(l.st&&p)h+='<button type="button" class="btn full" data-act="rep">'+repLabel([p])+'</button>';
+    if(l.st&&p)h+=repBtn(l);
     h+='<fieldset><legend>Potencia</legend><div class="seg">'+W.map(function(w){return'<button type="button" data-act="w" data-v="'+w+'" aria-pressed="'+(l.w===w)+'">'+w+' W</button>'}).join('')+'</div></fieldset>';
     h+='<fieldset><legend>Driver</legend><div class="seg"><button type="button" data-act="d" data-v="1" aria-pressed="'+(l.d===true)+'">Con driver</button><button type="button" data-act="d" data-v="0" aria-pressed="'+(l.d===false)+'">Sin driver</button></div></fieldset>';
-    if(p)h+='<div class="acts"><button type="button" class="btn" data-act="applyFloor">'+(isF?'Mismo tipo en todo el piso':'Mismo tipo en toda el área')+'</button><button type="button" class="btn" data-act="applyTower">'+(sh.confirm?'Confirmar: cambia '+stats(k,0).panels+' lámparas':(k==='C'?'Mismo tipo en todas las compartidas':'Mismo tipo en toda la torre'))+'</button></div>';
-    else h+='<p class="hint">Elige potencia y driver para confirmar el tipo. Después puedes copiarlo a todo el piso o a toda la torre.</p>';
+    if(p){
+      h+='<p class="hint">'+(l.d?'Con driver: falla o intermitencia pide el driver; baja luminosidad pide la lámpara completa.':'Sin driver: cualquier novedad pide la lámpara completa.')+'</p>';
+      h+=applyBtns(k,isF,sh);
+    }else h+='<p class="hint">Elige potencia y driver para confirmar el tipo. Después puedes copiarlo a todo el piso o a toda la torre.</p>';
   }
   if(!S.ro&&!isF)h+='<button type="button" class="btn danger full" data-act="remove">'+(sh.rm?'Confirmar: quitar esta lámpara':'Quitar esta lámpara')+'</button>';
   var evs=S.ro?[]:allEvents().filter(function(e){return e.k===k&&e.f===f&&e.i===i}).slice(0,3);
@@ -604,15 +754,48 @@ function renderLampSheet(){
   keepFocus(box,function(){box.innerHTML=h});
 }
 function emptyLevels(f){return levels(f.charAt(0)).filter(function(x){return x!==f&&!lamps('E',x).length})}
+// Opciones del menú Agregar: [clave, nombre, grupo]. kind 'em' deja solo emergencias.
+function entries(kind){
+  var e=[];
+  function mods(fm){S.models.forEach(function(m){if(m.on&&m.f===fm)e.push(['M'+m.id,m.n,FPL[fm]])})}
+  if(kind!=='em'){
+    W.forEach(function(w){e.push(['P'+w+'y','Panel '+w+' W con driver','Paneles']);e.push(['P'+w+'n','Panel '+w+' W sin driver','Paneles'])});
+    ['panel','vap','ref','otro'].forEach(mods);
+    e.push(['T8','Lámpara T8 de dos tubos','Tubos y bombillos'],['E60','Bombillo E27 60 W','Tubos y bombillos'],['E100','Bombillo E27 100 W','Tubos y bombillos']);
+  }
+  e.push(['EM','Emergencia genérica','Emergencias']);mods('em');
+  return e;
+}
+function entryLamp(key){
+  var m;
+  if(/^P(18|24|36)[yn]$/.test(key))return{w:+key.slice(1,3),d:key.slice(-1)==='y',st:0};
+  if(key==='T8')return{t:'T8',tu:[{st:0,rp:'p'},{st:0,rp:'p'}]};
+  if(key==='E60'||key==='E100')return{t:'E27',w:+key.slice(1),st:0,rp:'p'};
+  if(key==='EM')return{t:'EM',st:0};
+  if(key.charAt(0)==='M'&&(m=model(key.slice(1)))&&m.on)return{t:'M',m:m.id,st:0};
+  return null;
+}
+function lampKey(l){
+  if(l.t==='T8')return'T8';if(l.t==='E27')return l.w?'E'+l.w:'';if(l.t==='EM')return'EM';if(l.t==='M')return'M'+l.m;
+  return piece(l)?'P'+l.w+(l.d?'y':'n'):'';
+}
 function renderAddSheet(){
-  var sh=S.sheet,k=sh.k,f=sh.f,ls=lamps(k,f),box=$('#sheet');
+  var sh=S.sheet,k=sh.k,f=sh.f,ls=lamps(k,f),box=$('#sheet'),ent=entries(sh.kind),by={},used={};
+  ent.forEach(function(x){by[x[0]]=x});
+  ls.forEach(function(l){var kk=lampKey(l);if(by[kk])used[kk]=(used[kk]||0)+1});
+  var uk=Object.keys(used).sort(function(a,b){return used[b]-used[a]});
+  function row(x,c){return'<button type="button" class="mrow" data-act="addT" data-v="'+x[0]+'"><span>'+esc(x[1])+(c?'<span class="cnt">'+c+' aquí</span>':'')+'</span><span class="plus" aria-hidden="true">+</span></button>'}
   var h='<div class="sh-head"><div><h2 id="sh-t">'+gName(k)+', '+placeName(f)+'</h2><p class="sub">'+plural(ls.length,'lámpara','lámparas')+'</p></div><button type="button" class="x" data-act="close">Cerrar</button></div>';
-  h+='<div class="acts">'+[['T8','+ Lámpara T8'],['E27','+ Bombillo E27'],['EM','+ Emergencia']].map(function(x){return'<button type="button" class="btn" data-act="addT" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
-  h+=sh.last?'<p class="hint">Agregado: '+sh.last+'. Puedes seguir agregando o tocar Cerrar.</p>':'<p class="hint">Cada toque agrega una lámpara. La T8 se registra con sus dos tubos.</p>';
+  h+=sh.last?'<p class="hint" role="status">Agregado: '+esc(sh.last)+'. Puedes seguir agregando o tocar Cerrar.</p>':'<p class="hint">Cada toque agrega una lámpara. La T8 se registra con sus dos tubos.</p>';
   if(isLevel(f)&&ls.length){
     var el=emptyLevels(f).length;
     h+=el?'<button type="button" class="btn full" data-act="copyLevel">'+(sh.cf?'Confirmar: copiar a '+plural(el,'nivel vacío','niveles vacíos'):'Copiar este nivel a los niveles vacíos de la sección')+'</button>':'<p class="hint">No quedan niveles vacíos en esta sección para copiar.</p>';
   }
+  if(uk.length)h+='<div><span class="lbl">Usados aquí</span><div class="mlist">'+uk.map(function(x){return row(by[x],used[x])}).join('')+'</div></div>';
+  var groups=[];ent.forEach(function(x){if(groups.indexOf(x[2])<0)groups.push(x[2])});
+  groups.forEach(function(g){h+='<div><span class="lbl">'+g+'</span><div class="mlist">'+ent.filter(function(x){return x[2]===g}).map(function(x){return row(x,0)}).join('')+'</div></div>'});
+  if(S.admin)h+='<p class="hint">¿Falta un modelo? Agrégalo en la pestaña Modelos.</p>';
+  else h+='<p class="hint">¿Falta un modelo? Pídele a un administrador que lo agregue.</p>';
   keepFocus(box,function(){box.innerHTML=h});
 }
 function buildStatusSheet(){
@@ -646,7 +829,7 @@ function updateStatusMsg(){
 
 /* ---- acciones ---- */
 function stockStep(k,dlt){
-  if(S.ro||!PNAME[k])return;
+  if(S.ro||typeof k!=='string'||!RE_PIECE.test(k)||!pname(k))return;
   var cur=S.stock[k]||0,nv=Math.max(0,Math.min(999,cur+dlt));
   if(nv===cur)return;
   if(!(k in stkFrom))stkFrom[k]=cur;
@@ -656,10 +839,46 @@ function stockStep(k,dlt){
   stkT[k]=setTimeout(function(){var from=stkFrom[k];delete stkFrom[k];var to=S.stock[k]||0;if(from!==to)addLog({a:'stock',p:k,from:from,to:to})},2000);
   render();
 }
-function newLamp(type,list){
-  if(type==='T8')return{t:'T8',tu:[{st:0,rp:'p'},{st:0,rp:'p'}]};
-  if(type==='E27'){var prev=list.filter(function(x){return x.t==='E27'&&x.w}).pop();return{t:'E27',w:prev?prev.w:0,st:0,rp:'p'}}
-  return{t:'EM',st:0};
+// Copia una lámpara sin novedades (para copiar niveles).
+function fresh(x){if(x.t==='T8')return{t:'T8',tu:[{st:0,rp:'p'},{st:0,rp:'p'}]};var y=clone(x);y.st=0;if(y.rp)y.rp='p';return y}
+// Evento de alta sin campos vacíos (Firestore rechaza undefined).
+function altaEv(k,f,l){var e={a:'alta',k:k,f:f,t:l.t||'P'};if(l.t==='M')e.m=l.m;if(!l.t){e.w=l.w;e.d=l.d}return e}
+function modelAct(a,d){
+  if(!S.admin||S.ro)return;
+  if(!S.mf)S.mf=blankMf();
+  if(a==='mfam'){if(!FNAME[d.v])return;S.mf.f=d.v;if(famDrv(d.v)&&S.mf.d===undefined)S.mf.d=true}
+  else if(a==='mdrv')S.mf.d=d.v==='1';
+  else if(a==='msave')return saveModel();
+  else if(a==='mcancel'){S.mf=blankMf();S.mErr=''}
+  else if(a==='medit'){var m=model(d.k);if(!m)return;S.mf={id:m.id,n:m.n,f:m.f,w:m.w?String(m.w):'',d:m.d};S.mErr='';S.mRm=null;window.scrollTo(0,0)}
+  else if(a==='mtog'){
+    var mt=model(d.k);if(!mt)return;
+    S.models=S.models.map(function(m){return m.id===mt.id?Object.assign({},m,{on:!m.on}):m});
+    writeModels();addLog({a:'cat',op:mt.on?'off':'on',n:mt.n});
+    toast(mt.on?'Modelo desactivado: ya no aparece al agregar lámparas.':'Modelo activado.');
+  }else if(a==='mdel'){
+    var md=model(d.k);if(!md)return;
+    if(modelUse()[md.id])return toast('Ese modelo está en uso. Desactívalo en lugar de borrarlo.');
+    if(S.mRm!==md.id){S.mRm=md.id;return render()}
+    S.mRm=null;S.models=S.models.filter(function(m){return m.id!==md.id});
+    if(S.mf&&S.mf.id===md.id)S.mf=blankMf();
+    writeModels();
+    if(S.stock['M'+md.id]){var o=Object.assign({},S.stock);delete o['M'+md.id];S.stock=o;writeStock()}
+    addLog({a:'cat',op:'del',n:md.n});toast('Modelo borrado.');
+  }else return;
+  if(a!=='mdel')S.mRm=null;
+  render();
+}
+function chgModel(v){
+  var sh=S.sheet;if(!sh||sh.type!=='lamp'||S.ro)return;
+  var arr=clone(lamps(sh.k,sh.f)),l=arr[sh.i];if(!l)return;
+  var o=modelOpts(l);if(!o||!o.some(function(x){return x[0]===v})||v===curKey(l))return;
+  var nl,ev={a:'modelo',k:sh.k,f:sh.f,i:sh.i};
+  if(v==='P'){var om=modelOf(l);nl={w:om&&om.f==='panel'&&W.indexOf(om.w)>=0?om.w:0,d:om&&om.f==='panel'&&om.w?om.d:null,st:l.st};ev.g='P'}
+  else if(v==='EM'){nl={t:'EM',st:l.st};ev.g='EM'}
+  else{var m=model(v.slice(1));if(!m)return;nl={t:'M',m:m.id,st:l.st};ev.m=m.id}
+  arr[sh.i]=nl;setFloor(sh.k,sh.f,arr);addLog(ev);sh.confirm=false;sh.rm=false;
+  render();
 }
 function shareAct(a){
   var el=$('#msg-st');if(S.ro||!el)return;
@@ -708,40 +927,33 @@ function act(a,d){
     else{S.pRm=null;people.remove(d.k).catch(function(){toast('No se pudo quitar a la persona.')})}
     return render();
   }
-  if(a==='addLamp'){
-    if(S.ro||!S.loaded||S.tower==='E'||!isArea(S.tower,d.k))return;
-    var cur=clone(lamps(S.tower,d.k));
-    if(cur.length>=MAXA)return;
-    var prev=cur.filter(function(x){return!x.t}).pop();
-    cur.push({w:prev?prev.w:0,d:prev?prev.d:null,st:0});
-    setFloor(S.tower,d.k,cur);addLog({a:'alta',k:S.tower,f:d.k});
-    return render();
-  }
-  if(a==='addEm'){
-    if(S.ro||!S.loaded||!validPlace(S.tower,d.k)||typeof d.k!=='string')return;
-    var el=clone(lamps(S.tower,d.k));
-    if(el.length>=MAXA)return;
-    el.push(newLamp('EM',el));setFloor(S.tower,d.k,el);addLog({a:'alta',k:S.tower,f:d.k,t:'EM'});
-    return render();
-  }
+  if(/^m(fam|drv|save|cancel|edit|tog|del)$/.test(a))return modelAct(a,d);
   if(a==='addMenu'){
-    if(S.ro||!S.loaded||S.tower!=='E'||!validPlace('E',d.k))return;
-    S.sheet={type:'add',k:'E',f:d.k,last:'',cf:false};renderAddSheet();return openSheet();
+    if(S.ro||!S.loaded||typeof d.k!=='string'||!validPlace(S.tower,d.k))return;
+    var kind=isEmRow(d.k)?'em':'all';
+    if(kind==='em'&&entries('em').length===1){
+      var el=clone(lamps(S.tower,d.k));if(el.length>=MAXA)return;
+      el.push({t:'EM',st:0});setFloor(S.tower,d.k,el);addLog(altaEv(S.tower,d.k,{t:'EM'}));
+      return render();
+    }
+    S.sheet={type:'add',k:S.tower,f:d.k,kind:kind,last:'',cf:false};renderAddSheet();return openSheet();
   }
   var sh=S.sheet;
   if(sh&&sh.type==='add'){
     if(S.ro)return;
     var al=clone(lamps(sh.k,sh.f));
     if(a==='addT'){
-      if(['T8','E27','EM'].indexOf(d.v)<0||al.length>=MAXA)return;
-      al.push(newLamp(d.v,al));setFloor(sh.k,sh.f,al);addLog({a:'alta',k:sh.k,f:sh.f,t:d.v});
-      sh.cf=false;sh.last=TNAME[d.v]+' ('+plural(al.length,'lámpara','lámparas')+' en '+placeName(sh.f)+')';
+      var ex=entries(sh.kind).filter(function(x){return x[0]===d.v})[0];
+      if(al.length>=MAXA||!ex)return;
+      var nl=entryLamp(d.v);if(!nl)return;
+      al.push(nl);setFloor(sh.k,sh.f,al);addLog(altaEv(sh.k,sh.f,nl));
+      sh.cf=false;sh.last=ex[1]+' ('+plural(al.length,'lámpara','lámparas')+' en '+placeName(sh.f)+')';
     }else if(a==='copyLevel'){
       var targets=emptyLevels(sh.f);
       if(!isLevel(sh.f)||!al.length||!targets.length)return;
       if(!sh.cf)sh.cf=true;
       else{
-        var base=al.map(function(x){return x.t==='T8'?{t:'T8',tu:[{st:0,rp:'p'},{st:0,rp:'p'}]}:x.t==='E27'?{t:'E27',w:x.w,st:0,rp:'p'}:{t:'EM',st:0}});
+        var base=al.map(fresh);
         targets.forEach(function(x){setFloor('E',x,clone(base))});
         addLog({a:'copiaNivel',k:'E',f:sh.f,n:targets.length});
         toast('Nivel copiado a '+plural(targets.length,'nivel vacío','niveles vacíos')+'.');
@@ -781,30 +993,29 @@ function act(a,d){
     var r=needsOf(l);if(r.u||!r.p.length)return;
     var was=l.st,got=takeStock(r.p);l.st=0;if(l.rp)l.rp='p';setFloor(k,f,arr);
     addLog({a:'rep',k:k,f:f,i:i,ps:r.p,dn:got,from:was});
-    toast(got.length?'Lámpara en Ok. Se descontó de bodega: '+got.map(function(p){return PNAME[p]}).join(', ')+'.':'Lámpara en Ok. La bodega no tenía esas piezas.');
+    toast(got.length?'Lámpara en Ok. Se descontó de bodega: '+got.map(pname).join(', ')+'.':'Lámpara en Ok. La bodega no tenía esas piezas.');
   }else if(a==='trep'){
     if(!u||!u.st)return;
-    var tp=partsFor(u.rp,'T8','ST8'),tgot=takeStock(tp),twas=u.st;u.st=0;u.rp='p';setFloor(k,f,arr);
+    var tp=u.st===3?['T8']:partsFor(u.rp,'T8','ST8'),tgot=takeStock(tp),twas=u.st;u.st=0;u.rp='p';setFloor(k,f,arr);
     addLog({a:'rep',k:k,f:f,i:i,tb:j,ps:tp,dn:tgot,from:twas});
-    toast(tgot.length?'Tubo '+(j+1)+' en Ok. Se descontó de bodega: '+tgot.map(function(p){return PNAME[p]}).join(', ')+'.':'Tubo '+(j+1)+' en Ok. La bodega no tenía esas piezas.');
-  }else if(a==='applyFloor'){
-    if(l.t||!piece(l))return;
-    var cnt=0;
-    setFloor(k,f,arr.map(function(x){if(x.t)return x;cnt++;return{w:l.w,d:l.d,st:x.st}}));
-    addLog({a:'tipoPiso',k:k,f:f,w:l.w,d:l.d});
-    toast('Tipo aplicado a '+plural(cnt,'lámpara','lámparas')+' en '+placeName(f)+'.');
-  }else if(a==='applyTower'){
-    if(l.t||!piece(l))return;
-    if(!sh.confirm)sh.confirm=true;
+    toast(tgot.length?'Tubo '+(j+1)+' en Ok. Se descontó de bodega: '+tgot.map(pname).join(', ')+'.':'Tubo '+(j+1)+' en Ok. La bodega no tenía esas piezas.');
+  }else if(a==='applyFloor'||a==='applyTower'){
+    if(!convertible(l)||(!l.t&&!piece(l))||(l.t==='M'&&!modelOf(l)))return;
+    var conv=function(x){return!convertible(x)?x:l.t==='M'?{t:'M',m:l.m,st:x.st}:{w:l.w,d:l.d,st:x.st}};
+    var tl=function(e){if(l.t==='M')e.m=l.m;else{e.w=l.w;e.d=l.d}return e};
+    if(a==='applyFloor'){
+      var cnt=arr.filter(convertible).length;
+      setFloor(k,f,arr.map(conv));addLog(tl({a:'tipoPiso',k:k,f:f}));
+      toast('Tipo aplicado a '+plural(cnt,'lámpara','lámparas')+' en '+placeName(f)+'.');
+    }else if(!sh.confirm)sh.confirm=true;
     else{
-      sh.confirm=false;
+      sh.confirm=false;var tc=0;
       places(k).forEach(function(q){
-        var ls=lamps(k,q);
-        if(typeof q!=='number'&&!ls.some(function(x){return!x.t}))return;
-        setFloor(k,q,ls.map(function(x){return x.t?x:{w:l.w,d:l.d,st:x.st}}));
+        var ls=lamps(k,q),n=ls.filter(convertible).length;
+        if(!n)return;tc+=n;setFloor(k,q,ls.map(conv));
       });
-      addLog({a:'tipoTorre',k:k,w:l.w,d:l.d});
-      toast('Tipo aplicado a '+stats(k,0).panels+' lámparas en '+gName(k)+'.');
+      addLog(tl({a:'tipoTorre',k:k}));
+      toast('Tipo aplicado a '+plural(tc,'lámpara','lámparas')+' en '+gName(k)+'.');
     }
   }else if(a==='remove'){
     if(typeof f==='number')return;
@@ -849,6 +1060,7 @@ document.addEventListener('change',function(e){
     if(S.admin&&people&&pm!==me&&ROLES.some(function(x){return x[0]===rv}))savePerson(pm,rv);
     return;
   }
+  if(e.target.id==='lm-mod')return chgModel(e.target.value);
   var sh=S.sheet;if(!sh||sh.type!=='status')return;
   if(e.target.id==='sc-t'){var v=e.target.value;sh.scope=GROUPS.indexOf(v)>=0?v:'A';sh.floor=0;buildStatusSheet()}
   else if(e.target.id==='sc-f'){
@@ -870,6 +1082,14 @@ $('#p-form').addEventListener('submit',function(e){
   savePerson(mail,ROLES.some(function(x){return x[0]===r})?r:'editor').then(function(ok){if(ok)toast('Persona agregada.')});
 });
 $('#p-mail').addEventListener('input',function(){$('#p-err').hidden=true});
+// Formulario de modelos: se guarda lo escrito sin redibujar, para no perder el cursor.
+document.addEventListener('input',function(e){
+  var id=e.target.id;if(id!=='m-n'&&id!=='m-w')return;
+  if(!S.mf)S.mf=blankMf();
+  if(id==='m-n')S.mf.n=e.target.value.slice(0,40);else S.mf.w=e.target.value.slice(0,4);
+  S.mErr='';var er=$('#m-err');if(er)er.hidden=true;
+  var r=$('#m-rule');if(r)r.textContent=mfRule();
+});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
 function route(){
   var h=location.hash.replace('#','');
@@ -901,9 +1121,15 @@ function subscribe(){
   db.doc('meta/stock').onSnapshot(function(d){
     if(pend['meta/stock'])return;
     var raw=d.exists?d.data():{},o={};
-    PIECES.forEach(function(p){var n=Math.floor(+raw[p[0]]);o[p[0]]=n>0?Math.min(n,999):0});
+    Object.keys(raw||{}).forEach(function(k){if(!RE_PIECE.test(k))return;var n=Math.floor(+raw[k]);if(n>0)o[k]=Math.min(n,999)});
     S.stock=o;render();
   },function(){});
+  db.doc('meta/modelos').onSnapshot(function(d){
+    if(pend['meta/modelos'])return;
+    var raw=d.exists?d.data():{},arr=raw&&Array.isArray(raw.m)?raw.m:[],seen={};
+    S.models=arr.slice(0,MAXM).map(cleanModel).filter(function(m){if(!m||seen[m.id])return false;seen[m.id]=1;return true});
+    S.mloaded=true;render();
+  },function(){S.mloaded=true;render()});
   db.doc('meta/parking').onSnapshot(function(d){
     if(pend['meta/parking'])return;
     var raw=d.exists?d.data():{};
