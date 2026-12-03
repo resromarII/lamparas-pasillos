@@ -11,10 +11,30 @@ Se publica gratis en GitHub Pages y guarda los datos en Firebase (Firestore). So
 | Torre Norte | 14 pisos de 6 lámparas, más PB, cuarto de basura, cuarto eléctrico y cuarto de bombas. |
 | Torre Sur | 17 pisos de 4 lámparas, más PB, cuarto de basura, cuarto eléctrico y cuarto de bombas. |
 | Comunes | Entrada principal, pasillo central (centro, ala norte y ala sur), patio central, patio trasero y salón de fiestas. |
+| Estacionamiento | Secciones Norte, Centro y Sur con 18 niveles cada una (un administrador ajusta entre 1 y 30), más la rampa de entrada/salida. El nivel 1 es el de la entrada. |
 
-Los pisos tienen cantidad fija de lámparas. En las áreas, las lámparas se agregan y se quitan desde la app.
+Los pisos de las torres tienen cantidad fija de lámparas. En las áreas, los niveles y la rampa, las lámparas se agregan y se quitan desde la app. Las lámparas de emergencia se pueden agregar en cualquier lugar; en los pisos de las torres van en una fila "Emerg." debajo de cada piso.
 
-Estados de una lámpara: Ok, Falla, Baja luminosidad e Intermitente. Cualquier estado distinto de Ok pide una pieza en Insumos: el driver de su potencia si la lámpara lleva driver, o la lámpara completa si no lleva.
+Tipos de lámpara:
+
+| Tipo | Dónde | Qué pide cuando tiene novedad |
+| --- | --- | --- |
+| Panel de pasillo (18, 24 o 36 W) | Torres y áreas comunes | El driver de su potencia si lleva driver, o la lámpara completa si no lleva. |
+| Lámpara T8 de dos tubos de 120 cm | Estacionamiento | Cada tubo tiene su propio estado. Por tubo eliges qué se cambia: tubo, sócate T8 o ambos. |
+| Bombillo E27 (60 o 100 W) | Estacionamiento | Eliges qué se cambia: bombillo, sócate E27 o ambos. |
+| Lámpara de emergencia | En toda la app | La unidad completa. |
+
+Estados de una lámpara: Ok, Falla, Baja luminosidad e Intermitente.
+
+## Mensaje de status e imagen
+
+La hoja "Preparar mensaje de status" arma el texto y, además, una imagen con el porcentaje de lámparas operativas, una barra por sección, las novedades principales y los insumos a pedir.
+
+- Compartir imagen y texto: abre el menú de compartir del celular (Android con Chrome, iPhone con Safari). Eliges WhatsApp y el chat.
+- Guardar imagen: la descarga, para adjuntarla en WhatsApp Web u otro lugar.
+- Solo texto por WhatsApp: igual que antes.
+
+Algunas versiones de WhatsApp descartan el texto cuando llega junto a una imagen; en ese caso, envía el texto aparte.
 
 ## Archivos
 
@@ -93,4 +113,4 @@ La colección `invitados` es un espejo de `personas` con documentos vacíos. Es 
 
 ## Límites del plan gratuito de Firebase
 
-El plan Spark incluye 1 GiB de datos, 50,000 lecturas y 20,000 escrituras por día. Este uso queda muy por debajo: cada apertura de la app hace unas 60 lecturas y cada cambio son 2 escrituras.
+El plan Spark incluye 1 GiB de datos, 50,000 lecturas y 20,000 escrituras por día. Este uso queda muy por debajo: cada apertura de la app hace unas 150 lecturas y cada cambio son 2 escrituras.
