@@ -13,7 +13,7 @@ Se publica gratis en GitHub Pages y guarda los datos en Firebase (Firestore). So
 | Comunes | Entrada principal, pasillo central (centro, ala norte y ala sur), patio central, patio trasero y salón de fiestas. |
 | Estacionamiento | Secciones Norte, Centro y Sur con 18 niveles cada una (un administrador ajusta entre 1 y 30), más la rampa de entrada/salida. El nivel 1 es el de la entrada. |
 
-Los pisos de las torres tienen cantidad fija de lámparas. En las áreas, los niveles y la rampa, las lámparas se agregan y se quitan desde la app. Las lámparas de emergencia se pueden agregar en cualquier lugar; en los pisos de las torres van en una fila "Emerg." debajo de cada piso.
+Los pisos de las torres tienen cantidad fija de lámparas. En las áreas, los niveles y la rampa, las lámparas se agregan y se quitan desde la app. Las lámparas de emergencia se pueden agregar en cualquier lugar. En los pisos de las torres van en una fila "Emerg." debajo de cada piso: se muestran con el botón "+ Emergencias por piso" o desde la ficha de cualquier lámpara del piso, con "+ Emergencia en este piso". Después de cargar un piso, "Copiar estas emergencias a los pisos sin emergencias de la torre" repite esas lámparas en el resto.
 
 Tipos de lámpara:
 
@@ -42,7 +42,12 @@ Estados de una lámpara: Ok, Falla, Baja luminosidad e Intermitente.
 
 ## Mensaje de status e imagen
 
-La hoja "Preparar mensaje de status" arma el texto y, además, una imagen con el porcentaje de lámparas operativas, una barra por sección, las novedades principales y los insumos a pedir.
+La hoja "Preparar mensaje de status" arma el texto y, además, una imagen. Hay dos tipos de imagen; la app recuerda el último que usaste.
+
+- Resumen con novedades: el porcentaje de lámparas operativas, una barra por sección, las novedades principales y los insumos a pedir.
+- Completo piso a piso: el porcentaje general y, por cada torre, piso, área y nivel, sus lámparas dibujadas con el color de su estado. No lleva la lista de novedades ni los insumos. Los niveles y áreas sin lámparas se resumen en una línea.
+
+Las dos sirven para todo, una torre, una sección o un solo piso, según lo que elijas en Sección y Parte.
 
 - Compartir imagen y texto: abre el menú de compartir del celular (Android con Chrome, iPhone con Safari). Eliges WhatsApp y el chat.
 - Guardar imagen: la descarga, para adjuntarla en WhatsApp Web u otro lugar.
