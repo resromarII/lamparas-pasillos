@@ -24,6 +24,8 @@ var ST=['Ok','Falla','Intermitente','Baja luminosidad'],STL=['ok','falla','inter
 var VIEWS=['pasillos','insumos','historial','modelos','personas'];
 var GROUPS=['N','S','C','E'];
 var GSHORT={N:'Torre Norte',S:'Torre Sur',C:'Comunes',E:'Estacionamiento'};
+// Zonas del resumen de insumos. Las áreas de cada torre (PB y cuartos) cuentan para su torre.
+var ZNAME={N:'Torre Norte',S:'Torre Sur',C:'Áreas comunes',E:'Estacionamiento'},ZSHORT={N:'Norte',S:'Sur',C:'Com.',E:'Estac.'};
 var TAREAS=[['pb','PB'],['bas','Cuarto de basura'],['ele','Cuarto eléctrico'],['bom','Cuarto de bombas']];
 var AREAS={N:TAREAS,S:TAREAS,C:[['ent','Entrada principal'],['pasc','Pasillo central (centro)'],['pasn','Pasillo central (ala norte)'],['pass','Pasillo central (ala sur)'],['patc','Patio central'],['patt','Patio trasero'],['sal','Salón de fiestas']],E:[['ram','Rampa de entrada/salida']]};
 var ANAME={pas:'Pasillo central'};GROUPS.forEach(function(g){AREAS[g].forEach(function(a){ANAME[a[0]]=a[1]})});
@@ -42,6 +44,7 @@ var S={tower:'N',psec:'n',emEdit:false,plev:{n:PLEV,c:PLEV,s:PLEV},plevRm:null,v
   models:[],mloaded:false,mf:null,mErr:'',mRm:null};
 var db=null,user=null,people=null,me='',pend={},busy={},stkFrom={},stkT={},lastLamp=null,histRun=0,toastT=null,rep={key:'',file:null,canvas:null},repT=null;
 
+try{S.insV=localStorage.getItem('insV')==='z'?'z':'t'}catch(e){}
 try{var tw=localStorage.getItem('torre');if(GROUPS.indexOf(tw)>=0)S.tower=tw;var psv=localStorage.getItem('psec');if(/^[ncsr]$/.test(psv||''))S.psec=psv}catch(e){}
 function gName(k){return k==='C'?'Áreas compartidas':k==='E'?'Estacionamiento':'Torre '+T[k].name}
 function isArea(k,f){return!!AREAS[k]&&AREAS[k].some(function(a){return a[0]===f})}
@@ -244,10 +247,10 @@ function statsP(k,pl){
 }
 function stats(k,f){return statsP(k,placesFor(k,f))}
 function need(){
-  var req={},unk=0,ps=allPieces();ps.forEach(function(p){req[p]=0});
-  GROUPS.forEach(function(k){places(k).forEach(function(f){lamps(k,f).forEach(function(l){var r=needsOf(l);r.p.forEach(function(p){if(!(p in req)){req[p]=0;ps.push(p)}req[p]++});unk+=r.u})})});
+  var req={},unk=0,ps=allPieces(),byG={};ps.forEach(function(p){req[p]=0});
+  GROUPS.forEach(function(k){var z=byG[k]={};places(k).forEach(function(f){lamps(k,f).forEach(function(l){var r=needsOf(l);r.p.forEach(function(p){if(!(p in req)){req[p]=0;ps.push(p)}req[p]++;z[p]=(z[p]||0)+1});unk+=r.u})})});
   var tot=0;ps.forEach(function(p){tot+=Math.max(0,req[p]-(S.stock[p]||0))});
-  return{req:req,unk:unk,tot:tot,ps:ps};
+  return{req:req,unk:unk,tot:tot,ps:ps,byG:byG};
 }
 function subRows(k){
   if(k==='E')return PSEC.map(function(p){return{name:p[1],pl:levels(p[0])}}).concat([{name:'Rampa',pl:['ram']}]);
@@ -298,6 +301,11 @@ function insMsg(nd){
   else t+='\nTotal a pedir: '+nd.tot+(nd.tot===1?' pieza':' piezas')+'\n';
   if(used)t+='Ya se descontó lo que hay en bodega.\n';
   if(nd.unk)t+='Pendiente: '+nd.unk+(nd.unk===1?' lámpara con novedad sin tipo confirmado.':' lámparas con novedad sin tipo confirmado.')+'\n';
+  var zl=GROUPS.map(function(k){
+    var z=nd.byG[k],n=0,parts=nd.ps.filter(function(p){return z[p]}).map(function(p){n+=z[p];return pname(p)+' '+z[p]});
+    return n?ZNAME[k]+' ('+n+'): '+parts.join(', '):'';
+  }).filter(Boolean);
+  if(zl.length)t+='\n*Requerido por zona*\n'+zl.join('\n')+'\n';
   return t.trim();
 }
 function waUrl(m){return'https://wa.me/?text='+encodeURIComponent(m)}
@@ -746,15 +754,29 @@ function savePerson(mail,r){
   return people.save(mail,{edita:r!=='lector',admin:r==='admin'}).then(function(){return true},function(){toast('No se pudo guardar el cambio. Revisa tu permiso y la conexión.');return false});
 }
 function renderInsumos(nd){
-  var h='';
-  nd.ps.forEach(function(k){
+  var h='',zv=S.insV==='z';
+  $('#ins-seg').innerHTML=[['t','Total'],['z','Por zona']].map(function(o){return'<button type="button" data-act="insV" data-v="'+o[0]+'" aria-pressed="'+((zv?'z':'t')===o[0])+'">'+o[1]+'</button>'}).join('');
+  $('#ins-zh').hidden=!zv;
+  if(zv){
+    $('#thd').innerHTML='<tr><th scope="col">Pieza</th>'+GROUPS.map(function(k){return'<th scope="col" title="'+ZNAME[k]+'">'+ZSHORT[k]+'</th>'}).join('')+'<th scope="col">Total</th></tr>';
+    var sum={},all=0,rows=nd.ps.filter(function(p){return nd.req[p]});
+    rows.forEach(function(p){
+      h+='<tr><td>'+esc(pname(p)||'Pieza sin modelo')+'</td>'+GROUPS.map(function(k){var c=nd.byG[k][p]||0;sum[k]=(sum[k]||0)+c;return'<td class="'+(c?'':'zc')+'">'+c+'</td>'}).join('')+'<td class="ped">'+nd.req[p]+'</td></tr>';
+      all+=nd.req[p];
+    });
+    if(rows.length)h+='<tr class="sum"><td>Total requerido</td>'+GROUPS.map(function(k){return'<td>'+(sum[k]||0)+'</td>'}).join('')+'<td>'+all+'</td></tr>';
+    else h='<tr><td colspan="6" class="zc">Sin requerimientos por ahora.</td></tr>';
+    var tz=$('#tbl');keepFocus(tz,function(){tz.innerHTML=h});
+    h=null;
+  }else $('#thd').innerHTML='<tr><th scope="col">Pieza</th><th scope="col">Requerido</th><th scope="col">En bodega</th><th scope="col">A pedir</th></tr>';
+  if(h!==null)nd.ps.forEach(function(k){
     var nm=esc(pname(k)||'Pieza sin modelo'),st=S.stock[k]||0,ped=Math.max(0,nd.req[k]-st);
     h+='<tr><td>'+nm+'</td><td>'+nd.req[k]+'</td><td>';
     if(S.ro)h+=st;
     else h+='<span class="stp"><button type="button" data-act="stk" data-k="'+k+'" data-d="-1" aria-label="Quitar 1 '+nm+' de bodega">−</button><output>'+st+'</output><button type="button" data-act="stk" data-k="'+k+'" data-d="1" aria-label="Agregar 1 '+nm+' a bodega">+</button></span>';
     h+='</td><td class="ped'+(ped?'':' z')+'">'+ped+'</td></tr>';
   });
-  var tb=$('#tbl');keepFocus(tb,function(){tb.innerHTML=h});
+  if(h!==null){var tb=$('#tbl');keepFocus(tb,function(){tb.innerHTML=h})}
   var u=$('#unk');u.hidden=!nd.unk;
   u.textContent=nd.unk+(nd.unk===1?' lámpara con novedad no tiene':' lámparas con novedad no tienen')+' tipo confirmado y no entran en el conteo. Confirma su potencia en Pasillos.';
   $('#req').hidden=S.ro;
@@ -1043,6 +1065,7 @@ function act(a,d){
   if(a==='shareImg'||a==='saveImg')return shareAct(a);
   if(a==='repType'){var rs=S.sheet;if(!rs||rs.type!=='status'||(d.v!=='r'&&d.v!=='c')||rs.img===d.v)return;rs.img=d.v;S.repImg=d.v;rep={key:'',file:null,canvas:null};buildStatusSheet();return}
   if(a==='stk')return stockStep(d.k,+d.d);
+  if(a==='insV'){if(d.v!=='t'&&d.v!=='z')return;S.insV=d.v;try{localStorage.setItem('insV',d.v)}catch(x){}return render()}
   if(a==='emEdit'){S.emEdit=!S.emEdit;return render()}
   if(a==='psec'){if(!/^[ncsr]$/.test(d.v||''))return;S.psec=d.v;S.plevRm=null;try{localStorage.setItem('psec',S.psec)}catch(x){}return render()}
   if(a==='plev'){

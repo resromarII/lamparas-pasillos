@@ -28,6 +28,15 @@ Tipos de lámpara:
 
 Cualquier tipo se puede agregar en cualquier área, nivel o en la rampa. En los pisos de las torres, cada lámpara puede ser un panel genérico o un modelo del catálogo; se cambia desde la ficha de la lámpara, campo Modelo.
 
+## Insumos por zona
+
+La pestaña Insumos tiene dos vistas; la app recuerda la última que usaste.
+
+- Total: lo requerido, lo que hay en bodega y lo que hay que pedir, por pieza.
+- Por zona: lo requerido en Torre Norte, Torre Sur, Áreas comunes y Estacionamiento, con su total por columna. Las áreas de cada torre (PB y cuartos) cuentan para su torre. Como la bodega es una sola, lo que hay que pedir solo se calcula en la vista Total.
+
+El mensaje de solicitud termina con un bloque "Requerido por zona" con el mismo desglose.
+
 ## Catálogo de modelos
 
 La pestaña Modelos, visible solo para administradores, guarda los modelos instalados: por ejemplo D-LPL-36W, una vapoleta LED o reflectores de 12, 24 o 50 W. Cada modelo lleva código o nombre, familia (panel, vapoleta, reflector, otro o emergencia), potencia y, en paneles y "otro", si lleva driver.

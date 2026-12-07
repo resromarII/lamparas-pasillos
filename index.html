@@ -164,6 +164,7 @@ th:first-child,td:first-child{text-align:left}
 .stp button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);font-size:18px;line-height:1;cursor:pointer;padding:0}
 .stp output{min-width:26px;text-align:center}
 td.ped{font-weight:600} td.ped.z{color:var(--muted);font-weight:400}
+td.zc{color:var(--muted)} tr.sum td{font-weight:600;border-top:2px solid var(--line)}
 
 .msg{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;font:13px/1.5 var(--font-body);white-space:pre-wrap;overflow-wrap:anywhere}
 .sheet .msg{background:var(--surface-2);max-height:38vh;overflow:auto}
@@ -271,9 +272,11 @@ select{min-height:44px;border-radius:10px;border:1px solid var(--line);backgroun
   <section id="v-insumos" class="view" hidden>
     <h2>Insumos</h2>
     <p class="lead">Cada lámpara con novedad pide su pieza. Con driver: falla o intermitencia pide el driver y baja luminosidad la lámpara completa. Sin driver, reflectores, vapoletas y emergencias: la unidad completa. T8 y E27: tubo, bombillo o sócate según lo que marques. A pedir es lo requerido menos lo que hay en bodega.</p>
+    <div class="seg" id="ins-seg" role="group" aria-label="Vista de insumos"></div>
+    <p id="ins-zh" class="hint" hidden>Lo requerido en cada zona. Las áreas de cada torre (PB y cuartos) cuentan para su torre. La bodega es una sola, así que lo que hay que pedir se calcula sobre el total, en la vista Total.</p>
     <div class="tblwrap">
       <table>
-        <thead><tr><th scope="col">Pieza</th><th scope="col">Requerido</th><th scope="col">En bodega</th><th scope="col">A pedir</th></tr></thead>
+        <thead id="thd"><tr><th scope="col">Pieza</th><th scope="col">Requerido</th><th scope="col">En bodega</th><th scope="col">A pedir</th></tr></thead>
         <tbody id="tbl"></tbody>
       </table>
     </div>
