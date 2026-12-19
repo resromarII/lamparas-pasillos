@@ -55,6 +55,7 @@ La hoja "Preparar mensaje de status" arma el texto y, además, una imagen. Hay d
 
 Las dos imágenes abren con la misma cabecera:
 
+- Debajo de "Status de iluminación", el nombre de la zona (Torre Norte, Torre Sur, Áreas compartidas, Estacionamiento o Todas las áreas) al mismo tamaño, en negrita y subrayado. El piso o la sección y la fecha van en la línea gris de abajo.
 - El porcentaje grande es de lámparas encendidas. Falla e intermitente cuentan como apagadas; baja luminosidad alumbra, así que cuenta como encendida.
 - Cuatro casillas con el número de cada estado: Falla, Intermitente, Baja luz y Ok. Las que están en cero salen en gris.
 - Una frase con lo que hay que reemplazar, por ejemplo "44 lámparas a reemplazar: 1 por falla y 43 por baja luminosidad".
