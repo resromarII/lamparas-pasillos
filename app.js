@@ -260,7 +260,7 @@ function subRows(k){
   AREAS[k].forEach(function(a){r.push({name:a[1],pl:[a[0]]})});
   return r;
 }
-function distText(s){
+function distList(s){
   var w=W.filter(function(x){return s.w[x]}).map(function(x){return x+' W: '+s.w[x]});
   if(s.w[0])w.push('potencia por confirmar: '+s.w[0]);
   if(s.ty.T8)w.push('T8: '+s.ty.T8);
@@ -269,26 +269,43 @@ function distText(s){
   if(s.ty.E0)w.push('E27 sin potencia: '+s.ty.E0);
   if(s.ty.EM)w.push('emergencia: '+s.ty.EM);
   Object.keys(s.mod).forEach(function(id){var m=model(id);w.push((m?m.n:'modelo no disponible')+': '+s.mod[id])});
-  return w.join(', ');
+  return w;
+}
+function bul(a){return a.map(function(x){return'• '+x}).join('\n')+'\n'}
+// Resumen: falla e intermitente cuentan como apagadas; baja luz alumbra pero se reemplaza.
+function sumParts(st){
+  var p=[];
+  if(st[1])p.push(st[1]+' por falla');
+  if(st[2])p.push(plural(st[2],'intermitente','intermitentes'));
+  if(st[3])p.push(st[3]+' por baja luminosidad');
+  return p.length>1?p.slice(0,-1).join(', ')+' y '+p[p.length-1]:(p[0]||'');
+}
+function onOf(st,n){return n-st[1]-st[2]}
+function sumLine(st,n){
+  if(!n)return'';
+  var r=st[1]+st[2]+st[3],on=onOf(st,n);
+  if(!r)return'Todas las lámparas están ok: '+n+' de '+n+' encendidas.';
+  return plural(r,'lámpara a reemplazar','lámparas a reemplazar')+': '+sumParts(st)+'. Encendidas: '+on+' de '+n+' ('+Math.round(on*100/n)+'%).';
 }
 function statusMsg(scope,floor){
   var ks=scope==='A'?GROUPS:[scope];
-  var t='*Status de iluminación*\n'+now()+'\n';
+  var t='*Status de iluminación*\n'+now()+'\n',rd=reportData(scope,floor);
+  if(rd.n)t+='\n*Resumen:* '+sumLine(rd.st,rd.n)+'\n';
   ks.forEach(function(k){
     var f=ks.length===1&&floor?floor:0,s=stats(k,f);
     if(scope==='A'&&!s.n)return;
     t+='\n*'+gName(k)+(f?', '+placeName(f):'')+'* ('+s.n+(s.n===1?' lámpara':' lámparas')+')\n';
     if(!s.n){t+='Sin lámparas registradas.\n';return}
     t+='Ok '+s.st[0]+' | Falla '+s.st[1]+' | Baja luminosidad '+s.st[3]+' | Intermitente '+s.st[2]+'\n';
-    t+='Distribución: '+distText(s)+'\n';
-    if(s.panels){var d=[];if(s.dy)d.push('con driver: '+s.dy);if(s.dn)d.push('sin driver: '+s.dn);if(s.du)d.push('por confirmar: '+s.du);t+='Drivers: '+d.join(', ')+'\n'}
+    t+='Distribución:\n'+bul(distList(s));
+    if(s.panels){var d=[];if(s.dy)d.push('con driver: '+s.dy);if(s.dn)d.push('sin driver: '+s.dn);if(s.du)d.push('por confirmar: '+s.du);t+='Drivers:\n'+bul(d)}
     if(!f){
       var ar=subRows(k).map(function(r){return{n:r.name,c:statsP(k,r.pl).n}}).filter(function(a){return a.c});
-      if(ar.length)t+='Por área: '+ar.map(function(a){return a.n+' '+a.c}).join(', ')+'\n';
+      if(ar.length)t+='Por área:\n'+bul(ar.map(function(a){return a.n+': '+a.c}));
     }
     if(s.issues.length){
       t+='Novedades:\n';
-      s.issues.forEach(function(x){t+='- '+placeCap(x.f)+', '+lampName(k,x.f,x.i)+': '+issueText(x.l)+'\n'});
+      s.issues.forEach(function(x){t+='• '+placeCap(x.f)+', '+lampName(k,x.f,x.i)+': '+issueText(x.l)+'\n'});
     }else t+='Sin novedades.\n';
   });
   if(scope==='A'&&t.indexOf('\n*',4)<0)t+='\nSin lámparas registradas.';
@@ -302,10 +319,10 @@ function insMsg(nd){
   if(used)t+='Ya se descontó lo que hay en bodega.\n';
   if(nd.unk)t+='Pendiente: '+nd.unk+(nd.unk===1?' lámpara con novedad sin tipo confirmado.':' lámparas con novedad sin tipo confirmado.')+'\n';
   var zl=GROUPS.map(function(k){
-    var z=nd.byG[k],n=0,parts=nd.ps.filter(function(p){return z[p]}).map(function(p){n+=z[p];return pname(p)+' '+z[p]});
-    return n?ZNAME[k]+' ('+n+'): '+parts.join(', '):'';
+    var z=nd.byG[k],n=0,parts=nd.ps.filter(function(p){return z[p]}).map(function(p){n+=z[p];return pname(p)+': '+z[p]});
+    return n?'*'+ZNAME[k]+'* ('+plural(n,'pieza','piezas')+')\n'+bul(parts):'';
   }).filter(Boolean);
-  if(zl.length)t+='\n*Requerido por zona*\n'+zl.join('\n')+'\n';
+  if(zl.length)t+='\n*Requerido por zona*\n'+zl.join('\n');
   return t.trim();
 }
 function waUrl(m){return'https://wa.me/?text='+encodeURIComponent(m)}
@@ -313,10 +330,10 @@ function waUrl(m){return'https://wa.me/?text='+encodeURIComponent(m)}
 /* ---- reporte en imagen ---- */
 function plural(n,a,b){return n+' '+(n===1?a:b)}
 function reportData(scope,floor){
-  var rows=[],agg={},ok=0,n=0;
+  var rows=[],agg={},ok=0,n=0,st=[0,0,0,0];
   function add(name,k,pl){
     var s=statsP(k,pl);if(!s.n)return;
-    rows.push({name:name,n:s.n,st:s.st});ok+=s.st[0];n+=s.n;
+    rows.push({name:name,n:s.n,st:s.st});ok+=s.st[0];n+=s.n;s.st.forEach(function(v,i){st[i]+=v});
     s.issues.forEach(function(x){
       var key=k+'|'+x.f,a=agg[key]||(agg[key]={name:GSHORT[k]+', '+placeName(x.f),c:[0,0,0,0],n:0});
       a.c[lampSt(x.l)]++;a.n++;
@@ -330,7 +347,7 @@ function reportData(scope,floor){
     if(a.c[3])p.push(a.c[3]+' baja luz');
     if(a.c[2])p.push(plural(a.c[2],'intermitente','intermitentes'));
     return{n:a.n,txt:a.name+': '+p.join(', ')}}).sort(function(x,y){return y.n-x.n});
-  return{rows:rows,ok:ok,n:n,list:list,title:scope==='A'?'Todas las áreas':gName(scope)+(floor?', '+placeName(floor):'')};
+  return{rows:rows,ok:ok,n:n,st:st,list:list,title:scope==='A'?'Todas las áreas':gName(scope)+(floor?', '+placeName(floor):'')};
 }
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function wrapText(ctx,txt,max){
@@ -338,6 +355,51 @@ function wrapText(ctx,txt,max){
   words.forEach(function(w){var t=cur?cur+' '+w:w;if(ctx.measureText(t).width>max&&cur){lines.push(cur);cur=w}else cur=t});
   if(cur)lines.push(cur);
   return lines;
+}
+var TXC={bad:'#b83232',warn:'#94650a',low:'#5b43b0',ok:'#2f9e6a',mu:'#566473'};
+// Novedades de un conjunto de estados, como segmentos [texto, color].
+function cntParts(st){
+  var a=[];
+  if(st[1])a.push([plural(st[1],'falla','fallas'),TXC.bad]);
+  if(st[2])a.push([plural(st[2],'intermitente','intermitentes'),TXC.warn]);
+  if(st[3])a.push([st[3]+' baja luz',TXC.low]);
+  return a;
+}
+// Dibuja los segmentos alineados a la derecha en una línea, separados por un punto medio.
+function drawCnt(ctx,st,xr,y,okTxt){
+  var a=cntParts(st);ctx.textAlign='left';
+  if(!a.length){ctx.fillStyle=TXC.ok;ctx.textAlign='right';ctx.fillText(okTxt,xr,y);ctx.textAlign='left';return}
+  var sep='  ·  ',w=0;a.forEach(function(p,i){w+=ctx.measureText(p[0]).width+(i?ctx.measureText(sep).width:0)});
+  var x=xr-w;
+  a.forEach(function(p,i){if(i){ctx.fillStyle=TXC.mu;ctx.fillText(sep,x,y);x+=ctx.measureText(sep).width}ctx.fillStyle=p[1];ctx.fillText(p[0],x,y);x+=ctx.measureText(p[0]).width});
+}
+// Porcentaje de encendidas arriba a la derecha.
+function drawPct(ctx,o,y,st,n){
+  var on=onOf(st,n),pct=n?Math.round(on*100/n):0;
+  ctx.textAlign='right';ctx.fillStyle=pct>=90?o.C.ok:pct>=75?o.C.warn:o.C.bad;ctx.font='600 100px '+o.FD;ctx.fillText(n?pct+'%':'-',o.Wd-o.P,y+96);
+  ctx.fillStyle=o.C.mu;ctx.font='400 28px '+o.FB;ctx.fillText(n?'encendidas, '+on+' de '+n:'sin lámparas',o.Wd-o.P,y+140);
+  ctx.textAlign='left';
+}
+// Casillas por estado, frase de resumen y nota. Con dry solo calcula el alto.
+function drawHead(ctx,o,y,st,n,dry){
+  var P=o.P,Wd=o.Wd,gap=16,tw=(Wd-2*P-3*gap)/4,th=118,r=st[1]+st[2]+st[3];
+  ctx.font='400 30px '+o.FB;
+  var lines=n?wrapText(ctx,r?plural(r,'lámpara a reemplazar','lámparas a reemplazar')+': '+sumParts(st)+'.':'Todas las lámparas están ok.',Wd-2*P):[];
+  ctx.font='400 24px '+o.FB;
+  var note=n&&r?wrapText(ctx,'Encendidas: sin falla ni intermitencia. La baja luz alumbra, pero se reemplaza.',Wd-2*P):[];
+  var h=th+(lines.length?20+lines.length*42:0)+(note.length?6+note.length*32:0)+30;
+  if(dry)return h;
+  [[1,'Falla (apagada)','#fbe3e1','#a32d2d'],[2,'Intermitente','#fbefd2','#85590a'],[3,'Baja luz','#ebe4fb','#3c3489'],[0,'Ok','#dff3e8','#0f6e56']].forEach(function(t,i){
+    var x=P+i*(tw+gap),z=!st[t[0]];
+    ctx.fillStyle=z?'#f1efe8':t[2];rr(ctx,x,y,tw,th,16);ctx.fill();
+    ctx.fillStyle=z?'#9a998f':t[3];ctx.textAlign='center';
+    ctx.font='600 62px '+o.FD;ctx.fillText(String(st[t[0]]),x+tw/2,y+70);
+    ctx.font='500 25px '+o.FB;ctx.fillText(t[1],x+tw/2,y+104);
+  });
+  ctx.textAlign='left';var yy=y+th;
+  if(lines.length){yy+=20;ctx.font='500 30px '+o.FB;ctx.fillStyle=o.C.fg;lines.forEach(function(t){yy+=42;ctx.fillText(t,P,yy-10)})}
+  if(note.length){yy+=6;ctx.font='400 24px '+o.FB;ctx.fillStyle=o.C.mu;note.forEach(function(t){yy+=32;ctx.fillText(t,P,yy-8)})}
+  return h;
 }
 async function drawReport(scope,floor){
   var d=reportData(scope,floor),nd=need();
@@ -350,27 +412,21 @@ async function drawReport(scope,floor){
   var insLines=[];
   (ped.length?ped.map(function(x){return x.n+': '+x.c}):['Sin insumos por pedir.']).forEach(function(s){insLines=insLines.concat(wrapText(ctx,s,Wd-2*P))});
   var nl=Math.min(8,d.list.length),more=d.list.length-nl;
-  var H=P+170+70+Math.max(1,d.rows.length)*100+40+(84+Math.max(1,nl)*46+(more?44:0))+40+(84+insLines.length*44)+60+P;
+  var O={C:C,FD:FD,FB:FB,Wd:Wd,P:P},hh=drawHead(ctx,O,0,d.st,d.n,true);
+  var H=P+170+hh+Math.max(1,d.rows.length)*100+40+(84+Math.max(1,nl)*46+(more?44:0))+40+(84+insLines.length*44)+60+P;
   cv.width=Wd;cv.height=H;
   ctx.fillStyle=C.bg;ctx.fillRect(0,0,Wd,H);
   var y=P;
   ctx.textBaseline='alphabetic';
   ctx.fillStyle=C.fg;ctx.font='600 54px '+FD;ctx.textAlign='left';ctx.fillText('Status de iluminación',P,y+50);
   ctx.fillStyle=C.mu;ctx.font='400 30px '+FB;ctx.fillText(d.title,P,y+100);ctx.fillText(now(),P,y+142);
-  var pct=d.n?Math.round(d.ok*100/d.n):0;
-  ctx.textAlign='right';ctx.fillStyle=pct>=90?C.ok:pct>=75?C.warn:C.bad;ctx.font='600 100px '+FD;ctx.fillText(d.n?pct+'%':'-',Wd-P,y+96);
-  ctx.fillStyle=C.mu;ctx.font='400 28px '+FB;ctx.fillText(d.n?'operativas, '+d.ok+' de '+d.n:'sin lámparas',Wd-P,y+140);
+  drawPct(ctx,O,y,d.st,d.n);
   y+=170;
-  ctx.textAlign='left';var lx=P;
-  [['Ok',C.ok],['Falla',C.bad],['Baja luz',C.low],['Intermitente',C.warn]].forEach(function(g){
-    ctx.fillStyle=g[1];rr(ctx,lx,y+14,24,24,5);ctx.fill();
-    ctx.fillStyle=C.mu;ctx.font='400 28px '+FB;ctx.fillText(g[0],lx+34,y+36);lx+=34+ctx.measureText(g[0]).width+40;
-  });
-  y+=70;
+  y+=drawHead(ctx,O,y,d.st,d.n,false);
   if(!d.rows.length){ctx.fillStyle=C.mu;ctx.font='400 30px '+FB;ctx.fillText('Sin lámparas registradas.',P,y+40);y+=100}
   d.rows.forEach(function(r){
     ctx.fillStyle=C.fg;ctx.font='500 32px '+FB;ctx.textAlign='left';ctx.fillText(r.name,P,y+34);
-    ctx.fillStyle=C.mu;ctx.font='400 28px '+FB;ctx.textAlign='right';ctx.fillText(r.st[0]+' de '+r.n,Wd-P,y+34);
+    ctx.font='500 28px '+FB;drawCnt(ctx,r.st,Wd-P,y+34,'todo ok, '+r.n);
     var bx=P,by=y+52,bw=Wd-2*P,bh=26;
     ctx.save();rr(ctx,bx,by,bw,bh,13);ctx.clip();ctx.fillStyle=C.tr;ctx.fillRect(bx,by,bw,bh);
     var x=bx;[[0,C.ok],[1,C.bad],[3,C.low],[2,C.warn]].forEach(function(s){var w=bw*r.st[s[0]]/r.n;if(w>0){ctx.fillStyle=s[1];ctx.fillRect(x,by,w,bh);x+=w}});
@@ -429,8 +485,8 @@ async function drawFull(scope,floor){
   var C={bg:'#ffffff',fg:'#16202a',mu:'#566473',ln:'#d3dae2',tr:'#e9eef3',okf:'#d3f0e1',ok:'#2f9e6a',bad:'#d14343',low:'#7d5fd0',warn:'#d9a21b'};
   var SC=[C.ok,C.bad,C.warn,C.low];
   var FD='"Space Grotesk", Inter, system-ui, sans-serif',FB='Inter, system-ui, sans-serif';
-  var Wd=1080,P=56,LW=250,SZ=34,GP=10,cv=document.createElement('canvas'),ctx=cv.getContext('2d');
-  var x0=P+LW,xMax=Wd-P;
+  var Wd=1080,P=56,LW=250,RC=170,SZ=34,GP=10,cv=document.createElement('canvas'),ctx=cv.getContext('2d');
+  var x0=P+LW,xMax=Wd-P-RC;
   function wOf(l){return l.t==='T8'?Math.round(SZ*1.6):SZ}
   // Reparte las lámparas de una fila en líneas: devuelve la posición de cada una.
   function place(rw){
@@ -454,10 +510,14 @@ async function drawFull(scope,floor){
   function fit(t,max){var a=wrapText(ctx,t,max);if(a.length>2){a=a.slice(0,2);var l=a[1];while(ctx.measureText(l+'…').width>max&&l.length>2)l=l.slice(0,-1);a[1]=l+'…'}return a}
   groups.forEach(function(g){g.rows.forEach(function(rw){
     if(rw.note){ctx.font='400 25px '+FB;rw.nl=wrapText(ctx,rw.note,Wd-2*P)}
-    else if(rw.lab!==undefined){ctx.font='500 25px '+FB;rw.ll=fit(rw.lab,LW-16)}
+    else if(rw.lab!==undefined){
+      ctx.font='500 25px '+FB;rw.ll=fit(rw.lab,LW-16);
+      var st=[0,0,0,0];rw.ls.concat(rw.em).forEach(function(l){st[lampSt(l)]++});rw.cn=cntParts(st);
+    }
   })});
-  function rowH(rw){return rw.h?64:rw.note?rw.nl.length*34+16:Math.max(Math.max(1,rw.lay.lines)*(SZ+12)+14,rw.ll.length*30+20)}
-  var H=P+170+130;
+  function rowH(rw){return rw.h?64:rw.note?rw.nl.length*34+16:Math.max(Math.max(1,rw.lay.lines)*(SZ+12)+14,rw.ll.length*30+20,rw.cn.length*28+20)}
+  var O={C:C,FD:FD,FB:FB,Wd:Wd,P:P},hh=drawHead(ctx,O,0,d.st,d.n,true);
+  var H=P+170+hh+130;
   groups.forEach(function(g){H+=120;g.rows.forEach(function(rw){H+=rowH(rw)});H+=24});
   if(!groups.length)H+=80;
   H+=60+P;
@@ -467,10 +527,9 @@ async function drawFull(scope,floor){
   ctx.textBaseline='alphabetic';ctx.textAlign='left';
   ctx.fillStyle=C.fg;ctx.font='600 54px '+FD;ctx.fillText('Status de iluminación',P,y+50);
   ctx.fillStyle=C.mu;ctx.font='400 30px '+FB;ctx.fillText(d.title+(floor?', detalle':', piso a piso'),P,y+100);ctx.fillText(now(),P,y+142);
-  var pct=d.n?Math.round(d.ok*100/d.n):0;
-  ctx.textAlign='right';ctx.fillStyle=pct>=90?C.ok:pct>=75?C.warn:C.bad;ctx.font='600 100px '+FD;ctx.fillText(d.n?pct+'%':'-',Wd-P,y+96);
-  ctx.fillStyle=C.mu;ctx.font='400 28px '+FB;ctx.fillText(d.n?'operativas, '+d.ok+' de '+d.n:'sin lámparas',Wd-P,y+140);
-  y+=170;ctx.textAlign='left';
+  drawPct(ctx,O,y,d.st,d.n);
+  y+=170;
+  y+=drawHead(ctx,O,y,d.st,d.n,false);ctx.textAlign='left';
   function shape(l,x,yy,em){
     var s=lampSt(l);
     if(l.t==='T8'){
@@ -498,7 +557,7 @@ async function drawFull(scope,floor){
   groups.forEach(function(g){
     ctx.strokeStyle=C.ln;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(P,y+6);ctx.lineTo(Wd-P,y+6);ctx.stroke();
     ctx.fillStyle=C.fg;ctx.font='600 38px '+FD;ctx.fillText(gName(g.k)+(floor?', '+placeName(floor):''),P,y+60);
-    ctx.textAlign='right';ctx.fillStyle=C.mu;ctx.font='400 27px '+FB;ctx.fillText(g.s.st[0]+' de '+g.s.n+' ok',Wd-P,y+60);ctx.textAlign='left';
+    ctx.font='500 27px '+FB;drawCnt(ctx,g.s.st,Wd-P,y+60,'todo ok, '+g.s.n);
     var bx=P,by=y+80,bw=Wd-2*P,bh=20;
     ctx.save();rr(ctx,bx,by,bw,bh,10);ctx.clip();ctx.fillStyle=C.tr;ctx.fillRect(bx,by,bw,bh);
     if(g.s.n){var x=bx;[[0,C.ok],[1,C.bad],[3,C.low],[2,C.warn]].forEach(function(q){var w=bw*g.s.st[q[0]]/g.s.n;if(w>0){ctx.fillStyle=q[1];ctx.fillRect(x,by,w,bh);x+=w}})}
@@ -513,6 +572,10 @@ async function drawFull(scope,floor){
         ctx.fillStyle=C.fg;ctx.font='500 25px '+FB;rw.ll.forEach(function(t,n){ctx.fillText(t,P,y+7+SZ/2+9+n*30)});
         if(!rw.lay.pos.length){ctx.fillStyle=C.mu;ctx.font='400 24px '+FB;ctx.fillText('sin lámparas',x0,y+7+SZ/2+8)}
         rw.lay.pos.forEach(function(p){shape(p.l,p.x,y+7+p.ln*(SZ+12),p.em)});
+        ctx.textAlign='right';ctx.font='500 22px '+FB;
+        if(rw.cn.length)rw.cn.forEach(function(c,n){ctx.fillStyle=c[1];ctx.fillText(c[0],Wd-P,y+7+SZ/2+8+n*28)});
+        else if(rw.lay.pos.length){ctx.fillStyle=C.mu;ctx.font='400 22px '+FB;ctx.fillText('ok',Wd-P,y+7+SZ/2+8)}
+        ctx.textAlign='left';
       }
       y+=h;
     });

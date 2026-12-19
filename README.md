@@ -35,7 +35,7 @@ La pestaña Insumos tiene dos vistas; la app recuerda la última que usaste.
 - Total: lo requerido, lo que hay en bodega y lo que hay que pedir, por pieza.
 - Por zona: lo requerido en Torre Norte, Torre Sur, Áreas comunes y Estacionamiento, con su total por columna. Las áreas de cada torre (PB y cuartos) cuentan para su torre. Como la bodega es una sola, lo que hay que pedir solo se calcula en la vista Total.
 
-El mensaje de solicitud termina con un bloque "Requerido por zona" con el mismo desglose.
+El mensaje de solicitud termina con un bloque "Requerido por zona" con el mismo desglose: cada zona en negrita y una pieza por renglón, con viñeta.
 
 ## Catálogo de modelos
 
@@ -53,8 +53,18 @@ Estados de una lámpara: Ok, Falla, Baja luminosidad e Intermitente.
 
 La hoja "Preparar mensaje de status" arma el texto y, además, una imagen. Hay dos tipos de imagen; la app recuerda el último que usaste.
 
-- Resumen con novedades: el porcentaje de lámparas operativas, una barra por sección, las novedades principales y los insumos a pedir.
-- Completo piso a piso: el porcentaje general y, por cada torre, piso, área y nivel, sus lámparas dibujadas con el color de su estado. No lleva la lista de novedades ni los insumos. Los niveles y áreas sin lámparas se resumen en una línea.
+Las dos imágenes abren con la misma cabecera:
+
+- El porcentaje grande es de lámparas encendidas. Falla e intermitente cuentan como apagadas; baja luminosidad alumbra, así que cuenta como encendida.
+- Cuatro casillas con el número de cada estado: Falla, Intermitente, Baja luz y Ok. Las que están en cero salen en gris.
+- Una frase con lo que hay que reemplazar, por ejemplo "44 lámparas a reemplazar: 1 por falla y 43 por baja luminosidad".
+
+Después:
+
+- Resumen con novedades: una barra por sección con sus novedades a la derecha, las novedades principales y los insumos a pedir.
+- Completo piso a piso: por cada torre, piso, área y nivel, sus lámparas dibujadas con el color de su estado y, a la derecha, cuántas tienen cada novedad. No lleva la lista de novedades ni los insumos. Los niveles y áreas sin lámparas se resumen en una línea.
+
+El mensaje de texto empieza con la misma frase de resumen, y la distribución, los drivers, las áreas y las novedades van en renglones con viñeta.
 
 Las dos sirven para todo, una torre, una sección o un solo piso, según lo que elijas en Sección y Parte.
 
